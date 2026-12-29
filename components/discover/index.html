@@ -13,7 +13,7 @@
    The page has no fixed accent: --tint follows whatever title is in the spotlight. */
 @property --tint{syntax:"<color>";inherits:true;initial-value:#FFB547}
 :root,[data-theme="cinema"]{
-  --bg:#000; --s1:#17131E; --s2:#221C2B; --s3:#2E2639; --line:rgba(246,242,236,.08);   /* true AMOLED black */
+  --bg:#000; --s1:#000; --s2:#000; --s3:#000; --line:rgba(255,255,255,.12);   /* true AMOLED black */
   --text:#F6F2EC; --muted:#A69EB0; --accent:#FFB547; --on-tint:#1A1208; --hot:#FF4D5E;
   --scrim:rgba(0,0,0,0); --glass:rgba(0,0,0,.78);
 }
@@ -1206,6 +1206,9 @@ html.sheeting #app *, html.sheeting #bnav, html.sheeting .bnav{backdrop-filter:n
 /* Every row is laid out and painted ahead of time, not built at the moment it scrolls into view: a fast scroll
    shows the rows themselves, not an empty page that fills in afterwards. */
 .row,#panel>.grid,#panel .row{content-visibility:visible;contain-intrinsic-size:none}
+/* ── Pure AMOLED black surfaces with subtle crisp borders ── */
+.acct-card,.pf-row,.btn.soft,.chip,.fact,.tag,.nooffer,.recap,.status-card,.srow,.pv-top div,.pv-b,.pz-n,.x{border:1px solid var(--line)}
+.btn.soft,.chip,.fact,.tag,.acct-card,.pf-row,.nooffer,.recap,.status-card,.srow{background:#000}
 </style>
 </head>
 <body>
@@ -3291,8 +3294,8 @@ function applyTitle(theme, tell) {
     $("#wfar").style.backgroundImage = $("#wnear").style.backgroundImage = "";
   } else {
     const p = theme.pal, world = PACKS[theme.world] ? theme.world : chooseWorld(theme.title, [], "", theme.genres || []), pack = PACKS[world];
-    Object.entries({"--bg": "#000000", "--s1": p.s1, "--s2": p.s2, "--s3": p.s3, "--text": p.text, "--muted": p.muted, "--accent": p.accent,
-      "--accent2": p.accent2, "--on-tint": p.onAccent, "--tint": p.accent, "--line": `color-mix(in srgb,${p.text} 9%,transparent)`,
+    Object.entries({"--bg": "#000000", "--s1": "#000000", "--s2": "#000000", "--s3": "#000000", "--text": p.text, "--muted": p.muted, "--accent": p.accent,
+      "--accent2": p.accent2, "--on-tint": p.onAccent, "--tint": p.accent, "--line": "rgba(255,255,255,.12)",
       "--glass": `color-mix(in srgb,#000000 78%,transparent)`, "--deco": JSON.stringify(pack.deco || ""), "--deco2": JSON.stringify(pack.deco2 || pack.deco || "")})
       .forEach(([k, v]) => root.style.setProperty(k, v));
     if (pack.font && FONTS[pack.font]) { loadFont(pack.font); root.style.setProperty("--display", `"${FONTS[pack.font][0]}"`); root.classList.add("has-font"); }
@@ -3308,7 +3311,7 @@ function applyTitle(theme, tell) {
   themeBtn(); soundBtn();
   if (tell) {
     const p = theme && theme.pal;
-    send("streamlit:setComponentValue", {value: {theme: "cinema", n: Date.now(), palette: p ? {bg: "#000000", s1: p.s1, s2: p.s2, text: p.text, muted: p.muted,
+    send("streamlit:setComponentValue", {value: {theme: "cinema", n: Date.now(), palette: p ? {bg: "#000000", s1: "#000000", s2: "#000000", text: p.text, muted: p.muted,
       accent: p.accent, on_accent: p.onAccent, hot: p.hot} : null}, dataType: "json"});
   }
 }

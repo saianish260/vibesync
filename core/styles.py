@@ -4,7 +4,7 @@ import re
 import streamlit as st
 
 THEMES = {
-    "cinema":   dict(bg="#000000", s1="#17131E", s2="#221C2B", line="rgba(246,242,236,.08)", text="#F6F2EC",
+    "cinema":   dict(bg="#000000", s1="#000000", s2="#000000", line="rgba(255,255,255,.12)", text="#F6F2EC",
                      muted="#A69EB0", accent="#FFB547", on_accent="#1A1208", hot="#FF4D5E"),
     "daylight": dict(bg="#F6F3EE", s1="#FFFFFF", s2="#EDE7DF", line="rgba(30,26,23,.1)", text="#1D1916",
                      muted="#6E655D", accent="#0F766E", on_accent="#FFFFFF", hot="#E11D48"),
