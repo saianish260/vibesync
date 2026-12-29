@@ -31,7 +31,7 @@ PROVIDERS = {
     "youtube":     {"name": "YouTube",     "color": "#FF0033", "pkg": "com.google.android.youtube"},
 }
 
-KIND_LABELS = {"anime": "Anime", "movie": "Movies", "series": "Series", "reality": "Reality TV", "sports": "Sports"}
+KIND_LABELS = {"anime": "Anime", "movie": "Movies", "series": "Series", "sports": "Sports"}
 
 
 ATV = "Also on Prime Video through the Apple TV channel add-on."
@@ -127,21 +127,6 @@ CATALOG: list[dict] = [
          synopsis="A music-loving adventure where the gang has to save a world that runs on melody.",
          moods=["nostalgia", "comfort"], offers=[],
          note="Not streaming in India right now. The trailer button still works."),
-
-    # ───────────── Reality TV ─────────────
-    dict(id="bbt10", title="Bigg Boss Telugu 10", kind="reality", year=2026, meta="Star Maa · Host: Nagarjuna",
-         genres=["Reality", "Drama", "Telugu"], imdb=None, poster=_p(320958387, "bigg-boss-telugu"),
-         synopsis="Nagarjuna is back for Season 10: nominations, captaincy tasks, weekend verdicts and the full house chaos.",
-         moods=["drama", "social", "fun"], telugu=True, status="live",
-         offers=[("hotstar", "https://www.hotstar.com/in/shows/bigg-boss/14714")],
-         trailer_query="Bigg Boss Telugu 10 latest promo"),
-    dict(id="bbjodi2", title="BB Jodi Season 2", kind="reality", year=2026, meta="Star Maa · Host: Pradeep Machiraju",
-         genres=["Reality", "Dance", "Telugu"], imdb=None, poster=None,
-         synopsis="Bigg Boss alumni pair up for a dance battle judged by Sridevi, Sadha and Sekhar. Maanas and Shrasti Verma took the title.",
-         moods=["social", "fun", "nostalgia"], telugu=True, status="wrapped",
-         offers=[("hotstar", "https://www.hotstar.com/in")],
-         note="Season finished. Search 'BB Jodi' inside JioHotstar for full episodes.",
-         emoji="💃", colors=["#BE185D", "#6D28D9"], trailer_query="BB Jodi Season 2 best performances"),
 
     # ───────────── Movies ─────────────
     dict(id="pushpa2", title="Pushpa 2: The Rule", kind="movie", year=2024, meta="3h 21m",
@@ -531,12 +516,6 @@ CATALOG += [
          poster=_p(301981224, "the-last-of-us"), moods=["drama", "mind"],
          synopsis="A smuggler escorts a teenager across a ruined America; she may be humanity's last hope.",
          offers=[("hotstar", "https://www.hotstar.com/in/1971108181")]),
-
-    # Reality
-    dict(id="shark-tank", title="Shark Tank India", kind="reality", year=2021, meta="5 seasons", genres=["Business", "Reality"], imdb=8.6,
-         poster=_p(258644789, "shark-tank-india"), moods=["social", "mind", "fun"],
-         synopsis="Founders pitch to India's top investors for a deal. Great for hot takes with friends.",
-         offers=[("sonyliv", "https://www.sonyliv.com/shows/shark-tank-india-1700000741/badlegi-business-ki-tasveer-1000150631")]),
 ]
 
 for _item in CATALOG:
@@ -572,11 +551,10 @@ ROWS: dict[str, list[tuple[str, list[str]]]] = {
                ("Apple TV originals", ["severance", "ted-lasso", "slow-horses", "silo", "shrinking", "the-studio",
                                        "pluribus", "morning-show", "pachinko", "masters-air", "bad-sisters",
                                        "presumed-innocent"])],
-    "reality": [("Telugu reality", ["bbt10", "bbjodi2"]), ("Pitch and compete", ["shark-tank"])],
     "sports": [("Cricket", ["ipl", "team-india"]), ("More sports", ["pkl", "epl", "f1"])],
 }
 
-FEATURED = ["bbt10", "og", "frieren", "rrr", "scam-1992", "mirai"]
+FEATURED = ["og", "frieren", "rrr", "scam-1992", "mirai"]
 
 MOODS: dict[str, dict] = {
     "bored":     {"label": "Bored",       "emoji": "😐", "tags": ["hype", "fun"],

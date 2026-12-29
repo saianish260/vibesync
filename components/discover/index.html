@@ -1671,7 +1671,7 @@ document.addEventListener("animationend", e => {
 const pauseHero = on => { const h = $("#hero"); if (h) h.classList.toggle("paused", on); };
 
 /* ───────────── tabs & panels ───────────── */
-const TABS = [["foryou", "For you"], ["anime", "Anime"], ["movie", "Movies"], ["series", "Series"], ["reality", "Reality TV"], ["sports", "Sports"], ["saved", "Saved"]];
+const TABS = [["foryou", "For you"], ["anime", "Anime"], ["movie", "Movies"], ["series", "Series"], ["sports", "Sports"], ["saved", "Saved"]];
 function trackerWidget() {
   return Object.keys(D.tracker).map(id => BY[id]).filter(it => it && it.status === "live").map(it => {
     const seed = (D.tracker[it.id].seed || []).slice().sort((a, b) => b.ts.localeCompare(a.ts))[0];
@@ -1912,7 +1912,7 @@ function toggleFav(id) {
 function saveTracker() { store.set("tracker", tracker); }
 
 /* ───────────── search ───────────── */
-const QUICK = ["Anime", "Telugu", "Netflix", "JioHotstar", "Thriller", "Comedy", "Doraemon", "Reality", "Action", "Crime"];
+const QUICK = ["Anime", "Telugu", "Netflix", "JioHotstar", "Thriller", "Comedy", "Doraemon", "Action", "Crime"];
 function openSearch() {
   const s = $("#search");
   s.innerHTML = `<div class="sbar"><div class="sfield">${ICON.search}<label class="sr" for="q">Search titles</label>
@@ -1965,7 +1965,7 @@ function suggestions(q, exclude) {
   out.sort((a, b) => b[0] - a[0] || (!!a[1].tmdb - !!b[1].tmdb) || (scoreOf(b[1]) || 0) - (scoreOf(a[1]) || 0));
   return out.filter(([, i]) => { const k = twinKey(i.title) + "|" + (i.year || ""); return !seen.has(k) && seen.add(k); });
 }
-const WORDS = () => [...new Set([...Object.values(D.providers).map(p => p.name), ...D.items.flatMap(i => i.genres), "Anime", "Telugu", "Reality", "Doraemon"])];
+const WORDS = () => [...new Set([...Object.values(D.providers).map(p => p.name), ...D.items.flatMap(i => i.genres), "Anime", "Telugu", "Doraemon"])];
 function renderSearch(q) {
   STV.seq = (STV.seq || 0) + 1; STV.on = false;          // leaving a studio's page
   q = q.trim().toLowerCase();
@@ -4681,7 +4681,6 @@ const LIVE = {
   series: [["More Indian series", "/discover/tv", Object.assign({with_origin_country: "IN"}, STREAM)],
            ["International series", "/discover/tv", Object.assign({with_original_language: "en"}, STREAM)],
            ["K-dramas", "/discover/tv", Object.assign({with_original_language: "ko"}, STREAM)]],
-  reality: [["More reality shows", "/discover/tv", {with_genres: "10764", with_origin_country: "IN", sort_by: "popularity.desc"}]],
 };
 const PLATS = ["netflix", "prime", "hotstar", "appletv", "sunnxt", "crunchyroll", "sonyliv", "zee5", "aha"];
 const PROV_RX = [[/amazon channel/i, "prime"], [/netflix/i, "netflix"], [/prime video|amazon video/i, "prime"], [/hotstar/i, "hotstar"],
