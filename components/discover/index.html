@@ -64,15 +64,10 @@ img{display:block}
 .icon svg,.bnav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* ── Hero: story-style spotlight ── */
-.hero{position:relative;margin-top:-60px;padding-top:60px;min-height:min(150vw,640px);overflow:hidden;isolation:isolate}
-/* the spotlight poster's colour: behind the top bar and the poster carousel only; below it everything is black */
-.hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(160% 100% at 50% 0%,color-mix(in srgb,var(--tint) 38%,transparent),transparent 82%)}
-.hbd{position:absolute;inset:-60px;background-size:cover;background-position:center 30%;filter:blur(36px) saturate(1.5);
-  transform:scale(1.25);opacity:0;transition:opacity 1s ease;will-change:opacity}
-.hbd.on{opacity:.85}
-.hero::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 35%,transparent) 0%,var(--scrim) 28%,color-mix(in srgb,var(--bg) 70%,transparent) 66%,var(--bg) 100%)}
+.hero{position:relative;margin-top:-60px;padding-top:60px;min-height:min(150vw,640px);overflow:hidden;isolation:isolate;background:#000}
+.hero::before{display:none!important}
+.hbd{display:none!important}
+.hero::after{display:none!important}
 .bars{position:absolute;z-index:3;top:64px;left:18px;right:18px;display:flex;gap:5px}
 .bars i{flex:1;height:3px;border-radius:3px;background:color-mix(in srgb,var(--text) 25%,transparent);overflow:hidden}
 .bars b{display:block;height:100%;width:0;background:var(--text)}

@@ -4,7 +4,7 @@ import re
 import streamlit as st
 
 THEMES = {
-    "cinema":   dict(bg="#0D0A12", s1="#17131E", s2="#221C2B", line="rgba(246,242,236,.08)", text="#F6F2EC",
+    "cinema":   dict(bg="#000000", s1="#17131E", s2="#221C2B", line="rgba(246,242,236,.08)", text="#F6F2EC",
                      muted="#A69EB0", accent="#FFB547", on_accent="#1A1208", hot="#FF4D5E"),
     "daylight": dict(bg="#F6F3EE", s1="#FFFFFF", s2="#EDE7DF", line="rgba(30,26,23,.1)", text="#1D1916",
                      muted="#6E655D", accent="#0F766E", on_accent="#FFFFFF", hot="#E11D48"),
@@ -26,8 +26,7 @@ html,body,.stApp,[data-testid="stAppViewContainer"]{background:var(--bg)!importa
 .stApp p,.stApp label,.stApp span,.stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp h5{color:var(--text)}
 [data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"],#MainMenu,footer{display:none!important;height:0!important}
 .block-container,[data-testid="stMainBlockContainer"]{padding:.75rem 1rem 2rem!important;max-width:1080px}
-.stApp::before{content:"";position:fixed;inset:0 0 auto 0;height:70vh;pointer-events:none;z-index:0;
-  background:radial-gradient(80%% 60%% at 50%% 0%%,color-mix(in srgb,var(--accent) 22%%,transparent),transparent 70%%)}
+.stApp::before{display:none!important}
 [data-testid="stVerticalBlock"]{gap:.6rem}
 iframe{border:0;display:block}
 
