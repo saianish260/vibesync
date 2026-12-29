@@ -3291,9 +3291,9 @@ function applyTitle(theme, tell) {
     $("#wfar").style.backgroundImage = $("#wnear").style.backgroundImage = "";
   } else {
     const p = theme.pal, world = PACKS[theme.world] ? theme.world : chooseWorld(theme.title, [], "", theme.genres || []), pack = PACKS[world];
-    Object.entries({"--bg": p.bg, "--s1": p.s1, "--s2": p.s2, "--s3": p.s3, "--text": p.text, "--muted": p.muted, "--accent": p.accent,
+    Object.entries({"--bg": "#000000", "--s1": p.s1, "--s2": p.s2, "--s3": p.s3, "--text": p.text, "--muted": p.muted, "--accent": p.accent,
       "--accent2": p.accent2, "--on-tint": p.onAccent, "--tint": p.accent, "--line": `color-mix(in srgb,${p.text} 9%,transparent)`,
-      "--glass": `color-mix(in srgb,${p.bg} 74%,transparent)`, "--deco": JSON.stringify(pack.deco || ""), "--deco2": JSON.stringify(pack.deco2 || pack.deco || "")})
+      "--glass": `color-mix(in srgb,#000000 78%,transparent)`, "--deco": JSON.stringify(pack.deco || ""), "--deco2": JSON.stringify(pack.deco2 || pack.deco || "")})
       .forEach(([k, v]) => root.style.setProperty(k, v));
     if (pack.font && FONTS[pack.font]) { loadFont(pack.font); root.style.setProperty("--display", `"${FONTS[pack.font][0]}"`); root.classList.add("has-font"); }
     root.classList.add("titled", "pk-" + world, ...(pack.ui || "").split(" ").filter(Boolean));
@@ -3308,7 +3308,7 @@ function applyTitle(theme, tell) {
   themeBtn(); soundBtn();
   if (tell) {
     const p = theme && theme.pal;
-    send("streamlit:setComponentValue", {value: {theme: "cinema", n: Date.now(), palette: p ? {bg: p.bg, s1: p.s1, s2: p.s2, text: p.text, muted: p.muted,
+    send("streamlit:setComponentValue", {value: {theme: "cinema", n: Date.now(), palette: p ? {bg: "#000000", s1: p.s1, s2: p.s2, text: p.text, muted: p.muted,
       accent: p.accent, on_accent: p.onAccent, hot: p.hot} : null}, dataType: "json"});
   }
 }
