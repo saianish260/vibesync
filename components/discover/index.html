@@ -6052,7 +6052,7 @@ async function checkReminders() {
 function savedHTML() {
   const ids = s => Object.entries(X.st).filter(([, v]) => v.s === s).sort((a, b) => b[1].at - a[1].at).map(([id]) => BY[id]).filter(Boolean);
   Object.values(RATE.r).forEach(v => { if (v.meta && !BY[v.meta.id]) BY[v.meta.id] = rehydrate(v.meta); });
-  const rated = !RATE_DEV ? [] : Object.entries(RATE.r).sort((a, b) => b[1].r - a[1].r).map(([id]) => BY[id]).filter(Boolean);
+  const rated = !RATE_DEV ? [] : Object.entries(RATE.r).sort((a, b) => (b[1].at || 0) - (a[1].at || 0) || b[1].r - a[1].r).map(([id]) => BY[id]).filter(Boolean);
   const saved = [...favs].map(id => BY[id]).filter(it => it && !isWatched(it.id)), watching = ids("watching"), watched = ids("watched");
   const quick = "";                                 // Which plan? and OTT calendar live in Explore only
   if (!saved.length && !watching.length && !watched.length && !rated.length)
@@ -6064,7 +6064,7 @@ function savedHTML() {
     + `<div id="comingup"></div>`
     + (saved.length ? section("Saved", `${saved.length} title${saved.length > 1 ? "s" : ""}`) + grid(saved) : "")
     + (watched.length ? section("Watched", `${watched.length}`) + row(watched.map(i => i.id)) : "")
-    + (rated.length ? section("Rated by you", "highest first") + row(rated.map(i => i.id)) : "");
+    + (rated.length ? section("Rated by you", "latest first") + row(rated.map(i => i.id)) : "");
 }
 async function fillComingUp() {
   const box = $("#comingup"); if (!box || !T.key || T.failed) return;
