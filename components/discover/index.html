@@ -7411,9 +7411,10 @@ window.vsBack = () => {
   const sweep = () => {
     if (SCROLLING || document.hidden) return;
     const imgs = document.querySelectorAll('img[loading="lazy"]');
-    for (let i = 0; i < imgs.length && i < 24; i++) imgs[i].loading = "eager";
+    if (!imgs.length) return;
+    for (let i = 0; i < imgs.length && i < 6; i++) imgs[i].loading = "eager";
   };
-  setTimeout(() => setInterval(sweep, 350), 2500);
+  setTimeout(() => setInterval(sweep, 2000), 3000);
 })();
 
 /* ═════════════ Daily Poster Puzzle ═════════════
@@ -8098,7 +8099,9 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#pview.
     picked.forEach(t => { if (!have.has(t.id)) r.appendChild(card(t)); });
   }
 
+  let _vsBuildTimer = 0;
   function build() {
+    if (document.hidden) return;
     const h = hero(); if (!h) return;
     if (!row()) {
       const r = document.createElement("div"); r.id = "vsrow"; r.setAttribute("aria-label", "Spotlight");
@@ -8107,10 +8110,11 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#pview.
     }
     if (!$("#vsscrubhint", h)) { const d = document.createElement("div"); d.id = "vsscrubhint"; d.textContent = "‹  Slide to browse  ›"; h.appendChild(d); }
     fill();
+    if (_vsBuildTimer && picked.length >= MAX) { clearInterval(_vsBuildTimer); _vsBuildTimer = 0; }
   }
   build();
   window.__vsRowBuild = build;                           // the home page builds the row in the same moment it draws itself
-  setInterval(build, 1200);                              // more rows load later: their posters join at the end (off screen)
+  _vsBuildTimer = setInterval(build, 2500);              // more rows load later: their posters join at the end (off screen)
 
 
 
