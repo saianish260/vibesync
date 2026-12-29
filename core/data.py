@@ -581,19 +581,7 @@ BOOSTS = [
     "Cows have best friends and get stressed apart. Respect the squad.",
 ]
 
-TRACKER = {
-    "bbt10": {
-        "seed": [{"ts": "2026-10-29", "tag": "Buzz",
-                  "text": "Rohit and Trigun reported to be pulling the most audience votes (Deccan Chronicle)."}],
-        "links": [["Latest promos", "https://www.youtube.com/results?search_query=Bigg+Boss+Telugu+10+latest+promo"],
-                  ["Elimination news", "https://www.google.com/search?q=Bigg+Boss+Telugu+10+elimination+this+week&tbm=nws"]],
-    },
-    "bbjodi2": {
-        "seed": [{"ts": "2026-03-29", "tag": "Finale",
-                  "text": "Maanas and Shrasti Verma won; Vishwa Raj and Neha Chowdary were runners-up."}],
-        "links": [["Best performances", "https://www.youtube.com/results?search_query=BB+Jodi+Season+2+best+performances"]],
-    },
-}
+TRACKER = {}
 TRACKER_TAGS = ["Highlight", "Nomination", "Elimination", "Captaincy", "Wild card", "Hot take", "Buzz", "Finale"]
 
 
