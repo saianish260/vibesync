@@ -224,16 +224,16 @@ img{display:block}
 /* ── Detail sheet ── */
 .veil{position:fixed;inset:0;z-index:26;background:rgba(0,0,0,.6);opacity:0;transition:opacity .35s;pointer-events:none}
 .veil.on{opacity:1;pointer-events:auto}
-.sheet{--st:var(--accent);position:fixed;z-index:27;left:0;right:0;bottom:0;background:var(--s1);border-radius:26px 26px 0 0;
+.sheet{--st:var(--accent);position:fixed;z-index:27;left:0;right:0;bottom:0;background:#000;border-radius:26px 26px 0 0;
   max-height:94%;display:flex;flex-direction:column;overflow:hidden;visibility:hidden;transform:translateY(105%)}
 .sheet.on{visibility:visible;transform:none}
 .grab{position:absolute;z-index:4;top:0;left:0;right:0;height:28px;display:grid;place-items:center;cursor:grab;touch-action:none}
 .grab i{width:44px;height:5px;border-radius:9px;background:color-mix(in srgb,var(--text) 35%,transparent)}
 .x{position:absolute;top:12px;right:12px;z-index:5;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .sbody{overflow-y:auto;overscroll-behavior:contain;flex:1 1 auto;min-height:0;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
-.shero{position:relative;padding:44px 20px 22px;overflow:hidden;isolation:isolate}
-.sbd{position:absolute;inset:-50px;z-index:-1;background-size:cover;background-position:center 25%;filter:blur(40px) saturate(1.5);transform:scale(1.2);opacity:.7}
-.shero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,color-mix(in srgb,var(--st) 20%,transparent),var(--s1) 96%)}
+.shero{position:relative;padding:44px 20px 22px;overflow:hidden;isolation:isolate;background:#000}
+.sbd{display:none!important}
+.shero::after{display:none!important}
 .shead{display:flex;gap:18px;align-items:flex-end}
 .shead .pw{width:128px;flex:0 0 auto;border-radius:14px;box-shadow:0 20px 40px rgba(0,0,0,.45)}
 .stitle{margin:0 0 10px;font-weight:850;font-variation-settings:"wdth" 120;font-size:28px;line-height:.98;letter-spacing:-.025em;text-wrap:balance}
