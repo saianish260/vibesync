@@ -7681,7 +7681,14 @@ function pvTopo(topo) {
   const W = 1000, H = 470, px = ([lon, lat]) => `${((lon + 180) / 360 * W).toFixed(1)},${((84 - lat) / 142 * H).toFixed(1)}`;
   return {W, H, list: topo.objects.countries.geometries.map(g => {
     const polys = g.type === "Polygon" ? [g.arcs] : g.type === "MultiPolygon" ? g.arcs : [];
-    const d = polys.map(p => p.map(r => "M" + ring(r).filter(([, lat]) => lat > -58).map(px).join("L") + "Z").join("")).join("");
+    const seg = r => {
+      const pts = ring(r).filter(([, lat]) => lat > -58);
+      if (!pts.length) return "";
+      let out = "M" + px(pts[0]);
+      for (let i = 1; i < pts.length; i++) out += (Math.abs(pts[i][0] - pts[i - 1][0]) > 180 ? "M" : "L") + px(pts[i]);
+      return out + "Z";
+    };
+    const d = polys.map(p => p.map(seg).join("")).join("");
     return {name: (g.properties || {}).name || "", d};
   }).filter(c => c.d && c.name !== "Antarctica")};
 }
