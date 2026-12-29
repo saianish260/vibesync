@@ -301,3 +301,46 @@ def library_ratings(items: list, tmdb_key: str) -> dict:
         if f and f[2] >= _STATE.get("loaded_at", 0):
             out[iid] = f[0]
     return out
+
+
+def fetch_user_ratings(user_id: str, timeout: float = 12.0) -> dict:
+    """Best-effort fetch of a user's PUBLIC IMDb ratings list (urXXXXXXXX).
+    Returns {"items": [{"id": "tt...", "r": 8, "title": "..."}], "count": N} or {"error": "..."}."""
+    uid = (user_id or "").strip()
+    if not re.fullmatch(r"ur\d{5,12}", uid):
+        return {"error": "Enter a valid IMDb user ID (e.g. ur12345678)."}
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    url = f"https://www.imdb.com/user/{uid}/ratings/"
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+    except Exception as exc:
+        return {"error": f"Could not reach IMDb ({exc}). Try CSV import instead."}
+    m = re.search(r'<script[^>]+id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+    if not m:
+        if "captcha" in html.lower() or "awswaf" in html.lower() or "verify" in html.lower():
+            return {"error": "IMDb blocked the automated check. Please use CSV import instead."}
+        return {"error": "Could not read ratings — make sure your IMDb ratings list is Public, or use CSV import."}
+    try:
+        data = json.loads(m.group(1))
+        edges = ((((data.get("props") or {}).get("pageProps") or {}).get("mainColumnData") or {}).get("advancedTitleSearch") or {}).get("edges") or []
+    except Exception:
+        return {"error": "IMDb changed its page format. Please use CSV import instead."}
+    items = []
+    for edge in edges:
+        node = (edge or {}).get("node") or {}
+        title_obj = node.get("title") or {}
+        tid = title_obj.get("id") or ""
+        ttext = ((title_obj.get("titleText") or {}).get("text")) or ""
+        user_r = ((node.get("userRating") or {}).get("value")) or 0
+        if tid and user_r:
+            items.append({"id": tid, "r": float(user_r), "title": ttext})
+    if not items:
+        return {"error": "No public ratings found (make sure your list is Public), or use CSV import."}
+    return {"items": items, "count": len(items)}
+

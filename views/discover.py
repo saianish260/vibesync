@@ -15,7 +15,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from core.data import catalog_payload
-from core.imdb import downloading as _imdb_downloading, imdb_id, library_ratings, live_rating, rating as _imdb_rating, ratings_table
+from core.imdb import downloading as _imdb_downloading, fetch_user_ratings as _imdb_user_ratings, imdb_id, library_ratings, live_rating, rating as _imdb_rating, ratings_table
 from core.langs import fetch_langs
 from core.news import fetch_news
 from core import book as _book
@@ -279,6 +279,16 @@ def render(theme: str) -> dict | None:
         k, refs = str(cq.get("key", ""))[:80], cq.get("ids")
         if k and isinstance(refs, list) and k not in imdb and tmdb_key():
             imdb[k] = _imdb_for(refs)
+            while len(imdb) > 12:
+                imdb.pop(next(iter(imdb)))
+            st.rerun()
+    # ...and IMDb user public ratings sync
+    uq = value.get("imdbUser") if isinstance(value, dict) else None
+    if isinstance(uq, dict) and value.get("n") != st.session_state.get("_imdbu_n"):
+        st.session_state._imdbu_n = value.get("n")
+        k, uid = str(uq.get("key", ""))[:80], str(uq.get("uid", ""))[:20]
+        if k and uid and k not in imdb:
+            imdb[k] = _imdb_user_ratings(uid)
             while len(imdb) > 12:
                 imdb.pop(next(iter(imdb)))
             st.rerun()
