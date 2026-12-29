@@ -2101,6 +2101,7 @@ function render() {
   if (yc && yc.closest("#app")) document.body.appendChild(yc);   // keep the soundtrack card through a re-render
   $("#app").innerHTML = `
     <header class="top" id="top"><div class="mark">Vibe<i>Sync</i></div><div class="tools">
+      <button class="icon" data-refresh aria-label="Refresh app"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button>
       <button class="icon" data-sound hidden aria-label="Theme sound"></button>
       <button class="icon" data-search aria-label="Search">${ICON.search}</button>
       <button class="icon pfbtn" data-profile aria-label="Profile">${ICON.user}</button></div></header>
@@ -2169,6 +2170,7 @@ document.addEventListener("click", e => {
   if (!t || !t.closest("#themes,[data-theme-btn]")) $("#themes").classList.remove("on");
   if (!e.target.closest("#sndp,[data-sound]")) $("#sndp").classList.remove("on");
   if (!t) return;
+  if (t.hasAttribute("data-refresh")) { try { toast("Refreshing…"); } catch (_) {} try { window.top.location.reload(); } catch (_) { location.reload(); } return; }
   if (t.dataset.open) { e.preventDefault(); openSheet(t.dataset.open, t); return; }
   if (t.dataset.tab) { setTab(t.dataset.tab); buzz(); return; }
   if (t.dataset.mood) { setMood(t.dataset.mood); buzz(); return; }
