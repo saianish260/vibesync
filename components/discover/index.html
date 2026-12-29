@@ -7456,14 +7456,14 @@ function openImdbSync() {
       <div style="${cardSt}">
         <b style="font-size:16px">1. Import IMDb Ratings CSV (Recommended)</b>
         <small style="color:var(--muted);line-height:1.4">On imdb.com go to <strong>Your Ratings → ⋮ → Export</strong>, then choose the CSV file or paste its contents below.</small>
-        <input type="file" id="imdbcsv" accept=".csv,text/csv" style="color:var(--text);font-size:14px">
+        <input type="file" id="imdbcsv" accept="*/*" style="color:var(--text);font-size:14px">
         <textarea id="imdbcsvtxt" placeholder="Or paste Ratings CSV text here…" style="${taSt}"></textarea>
         <button class="btn soft" id="imdbcsvbtn" type="button" style="align-self:flex-start">Import pasted ratings</button>
       </div>
       <div style="${cardSt}">
         <b style="font-size:16px">2. Import IMDb Watchlist CSV</b>
         <small style="color:var(--muted);line-height:1.4">On imdb.com go to <strong>Your Watchlist → ⋮ → Export</strong>, then choose the CSV file or paste its contents below to add them to <strong>Saved</strong>.</small>
-        <input type="file" id="imdbwlcsv" accept=".csv,text/csv" style="color:var(--text);font-size:14px">
+        <input type="file" id="imdbwlcsv" accept="*/*" style="color:var(--text);font-size:14px">
         <textarea id="imdbwltxt" placeholder="Or paste Watchlist CSV text here…" style="${taSt}"></textarea>
         <button class="btn soft" id="imdbwlbtn" type="button" style="align-self:flex-start">Import pasted watchlist</button>
       </div>
