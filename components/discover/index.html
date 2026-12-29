@@ -7416,9 +7416,40 @@ async function imdbSyncApply(list, statusEl) {
   log(`Done! Marked ${matched} as Watched, saved ${rated} ratings${skipped ? ` (${skipped} not found)` : ""}.`);
   toast(`Synced ${matched} titles from IMDb`);
 }
+async function imdbSyncWatchlist(list, statusEl) {
+  const log = msg => { if (statusEl) statusEl.textContent = msg; };
+  if (!list.length) { log("No IMDb watchlist titles found."); return; }
+  let saved = 0, skipped = 0;
+  const byTitle = new Map();
+  Object.values(BY).forEach(it => { if (it && it.title) byTitle.set(norm(it.title) + "|" + String(it.year || "").slice(0, 4), it); });
+  const fm = store.get("favMeta", {});
+  for (let i = 0; i < list.length; i++) {
+    const row = list[i];
+    log(`Adding watchlist ${i + 1} / ${list.length}… (${saved} saved)`);
+    let it = byTitle.get(norm(row.title) + "|" + String(row.year || "").slice(0, 4)) || null;
+    if (!it && T.key) {
+      try {
+        const f = await tget(`/find/${row.id}`, {external_source: "imdb_id"});
+        const m = (f.movie_results || [])[0], tv = (f.tv_results || [])[0];
+        const hit = m ? fromTmdb(m, "movie") : tv ? fromTmdb(tv, "tv") : null;
+        if (hit) { BY[hit.id] = BY[hit.id] || hit; it = BY[hit.id]; }
+      } catch (_) {}
+    }
+    if (!it) { skipped++; continue; }
+    favs.add(it.id);
+    if (it.tmdb) fm[it.id] = slim(it);
+    saved++;
+  }
+  store.set("favs", [...favs]);
+  store.set("favMeta", fm);
+  if (typeof AUTH !== "undefined" && AUTH.user) { AUTH.dirty = true; try { cloudSave(true); } catch (_) {} }
+  savedLive();
+  log(`Done! Added ${saved} titles to Saved${skipped ? ` (${skipped} not found)` : ""}.`);
+  toast(`Saved ${saved} watchlist titles`);
+}
 function openImdbSync() {
   const savedUid = store.get("imdbUser", "");
-  openXP(xpTop("IMDb Sync", "Mark every rated IMDb title as Watched and save your ratings") + `
+  openXP(xpTop("IMDb Sync", "Import your ratings (Watched) and watchlist (Saved)") + `
     <div style="display:flex;flex-direction:column;gap:14px;padding-bottom:24px">
       <div class="acct-card" style="flex-direction:column;align-items:stretch;gap:10px">
         <b>1. Import IMDb Ratings CSV (Recommended)</b>
@@ -7426,7 +7457,12 @@ function openImdbSync() {
         <input type="file" id="imdbcsv" accept=".csv,text/csv" style="color:var(--text);font-size:14px">
       </div>
       <div class="acct-card" style="flex-direction:column;align-items:stretch;gap:10px">
-        <b>2. Public IMDb User ID Sync</b>
+        <b>2. Import IMDb Watchlist CSV</b>
+        <small style="color:var(--muted)">On imdb.com go to <b>Your Watchlist → ⋮ → Export</b>, then pick the downloaded CSV to add them straight to <b>Saved</b>.</small>
+        <input type="file" id="imdbwlcsv" accept=".csv,text/csv" style="color:var(--text);font-size:14px">
+      </div>
+      <div class="acct-card" style="flex-direction:column;align-items:stretch;gap:10px">
+        <b>3. Public IMDb User ID Sync</b>
         <small style="color:var(--muted)">Set your IMDb ratings list to <b>Public</b>, then enter your ID (e.g. <code>ur12345678</code>). Best-effort — IMDb sometimes blocks automated checks.</small>
         <div style="display:flex;gap:8px">
           <input type="text" id="imdbuid" placeholder="ur12345678" value="${esc(savedUid)}" style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--text);font-size:15px">
@@ -7435,12 +7471,18 @@ function openImdbSync() {
       </div>
       <p id="imdbstatus" style="color:var(--muted);font-size:14px;margin:2px 4px"></p>
     </div>`, "imdbsync");
-  const st = $("#imdbstatus"), file = $("#imdbcsv"), uidIn = $("#imdbuid"), uidBtn = $("#imdbuidsync");
+  const st = $("#imdbstatus"), file = $("#imdbcsv"), wlFile = $("#imdbwlcsv"), uidIn = $("#imdbuid"), uidBtn = $("#imdbuidsync");
   if (file) file.addEventListener("change", async () => {
     const f = file.files && file.files[0]; if (!f) return;
-    st.textContent = "Reading CSV…";
+    st.textContent = "Reading ratings CSV…";
     const items = imdbParseCSV(await f.text());
     await imdbSyncApply(items, st);
+  });
+  if (wlFile) wlFile.addEventListener("change", async () => {
+    const f = wlFile.files && wlFile.files[0]; if (!f) return;
+    st.textContent = "Reading watchlist CSV…";
+    const items = imdbParseCSV(await f.text());
+    await imdbSyncWatchlist(items, st);
   });
   if (uidBtn) uidBtn.addEventListener("click", () => {
     const uid = (uidIn.value || "").trim();
