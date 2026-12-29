@@ -7649,10 +7649,17 @@ const PV_BADGES = [
   ["🎞️", "Old soul", "A title from before 1980", s => [...s.dec].some(d => d < 1980)],
 ];
 function pvWatched() {
+  const seen = new Set();
   return Object.entries(X.st || {}).filter(([, v]) => v && v.s === "watched").map(([id, v]) => {
     if (!BY[id] && v.meta) BY[id] = rehydrate(v.meta);
     return BY[id];
-  }).filter(Boolean);
+  }).filter(it => {
+    if (!it) return false;
+    const k = norm(it.title || "") + "|" + String(it.year || "").slice(0, 4);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 async function pvLookup(it) {
   if (PV.info[it.id]) return PV.info[it.id];
