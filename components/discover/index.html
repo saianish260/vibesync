@@ -1079,9 +1079,14 @@ html.sheeting #app *, html.sheeting #bnav, html.sheeting .bnav{backdrop-filter:n
 .pv-top{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
 .pv-top div{padding:14px;border-radius:18px;background:var(--s2);text-align:center}.pv-top b{display:block;font-size:28px;font-weight:900}.pv-top small{color:var(--muted)}
 .pv-p{color:var(--muted);font-size:14px;margin:6px 0 10px}
-.pv-map{width:100%;height:auto;display:block;margin:6px 0 4px;border-radius:16px;background:color-mix(in srgb,var(--s2) 60%,transparent)}
+.pv-mapwrap{position:relative;margin:6px 0 4px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--s2) 60%,transparent);touch-action:none;user-select:none}
+.pv-map{width:100%;height:auto;display:block;border-radius:16px;cursor:grab}
+.pv-map.panning{cursor:grabbing}
+.pv-zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:4px;z-index:2}
+.pv-zoom button{width:32px;height:32px;border-radius:10px;border:1px solid color-mix(in srgb,var(--text) 14%,transparent);background:color-mix(in srgb,var(--bg) 82%,transparent);color:var(--text);font-size:17px;font-weight:700;line-height:1;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px)}
+.pv-zoom button:active{transform:scale(.94)}
 .pv-load{aspect-ratio:1000/470;display:grid;place-items:center;color:var(--muted)}
-.pv-map path{fill:var(--s2);stroke:var(--bg);stroke-width:.6;cursor:pointer;transition:fill .2s}
+.pv-map path{fill:var(--s2);stroke:var(--bg);stroke-width:.6;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
 .pv-map path.on{fill:var(--tint)}
 .pv-map path.sel{fill:#fff}
 .pv-h{margin:22px 0 10px;font-size:18px}
@@ -7707,8 +7712,11 @@ function pvRender() {
   const onMap = new Map();
   if (m) s.c.forEach((n, code) => { const c = names.get(norm(PV_NAMES[code] || "")) || names.get(norm(countryName(code))); if (c) onMap.set(c.name, code); });
   const codeOf = name => onMap.get(name) || "";
-  const svg = m ? `<svg class="pv-map" viewBox="0 0 ${m.W} ${m.H}" role="img" aria-label="World map of the countries you've watched">${m.list.map(c => {
-      const code = codeOf(c.name); return `<path d="${c.d}" class="${code ? "on" : ""}${PV.sel && (PV.sel === code || PV.sel === "n:" + c.name) ? " sel" : ""}" data-pvc="${code || "n:" + esc(c.name)}"><title>${esc(c.name)}</title></path>`; }).join("")}</svg>`
+  const vz = PV.zoom || (PV.zoom = {z: 1, x: 0, y: 0});
+  const vw = m ? m.W / vz.z : 1000, vh = m ? m.H / vz.z : 470;
+  const svg = m ? `<div class="pv-mapwrap" id="pvwrap"><svg class="pv-map" viewBox="${vz.x.toFixed(1)} ${vz.y.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" role="img" aria-label="World map of the countries you've watched">${m.list.map(c => {
+      const code = codeOf(c.name); return `<path d="${c.d}" class="${code ? "on" : ""}${PV.sel && (PV.sel === code || PV.sel === "n:" + c.name) ? " sel" : ""}" data-pvc="${code || "n:" + esc(c.name)}"><title>${esc(c.name)}</title></path>`; }).join("")}</svg>
+      <div class="pv-zoom"><button type="button" data-pvz="in" aria-label="Zoom in">+</button><button type="button" data-pvz="out" aria-label="Zoom out">−</button><button type="button" data-pvz="reset" aria-label="Reset zoom">↺</button></div></div>`
     : `<div class="pv-map pv-load">Loading the map…</div>`;
   const countries = [...s.c.entries()].sort((a, b) => b[1] - a[1]);
   const langs = Object.entries(s.l).sort((a, b) => b[1] - a[1]);
@@ -7718,11 +7726,90 @@ function pvRender() {
   box.innerHTML = `<div class="pv-top"><div><b>${s.c.size}</b><small>${s.c.size === 1 ? "country" : "countries"}</small></div>
       <div><b>${langs.length}</b><small>${langs.length === 1 ? "language" : "languages"}</small></div><div><b>${s.n}</b><small>titles stamped</small></div></div>
     ${pending ? `<p class="pv-p">Stamping ${pending} more title${pending === 1 ? "" : "s"}…</p>` : ""}
-    ${svg}<div id="pvsel">${PV.sel ? "" : `<p class="pv-p">Tap a dark country to find its best film streaming in India.</p>`}</div>
+    ${svg}<div id="pvsel">${PV.sel ? "" : `<p class="pv-p">Tap a dark country to find its best film streaming in India. Pinch or use +/− to zoom.</p>`}</div>
     <h3 class="pv-h">Countries</h3><div class="chips">${countries.map(([c, n]) => `<button class="chip" data-pvc="${c}">${esc(countryName(c))} <b>${n}</b></button>`).join("")}</div>
     <h3 class="pv-h">Language stamps</h3><div class="pv-stamps">${langs.map(([l, n]) => `<div class="pv-st"><b>${esc(langName(l))}</b><small>${n} title${n === 1 ? "" : "s"}</small></div>`).join("")}</div>
     <h3 class="pv-h">Badges</h3><div class="pv-badges">${badges}</div>`;
+  if (m) pvBindMapZoom(m);
   if (PV.sel) pvPick(PV.sel, true);
+}
+function pvBindMapZoom(m) {
+  const wrap = $("#pvwrap"), svg = wrap && wrap.querySelector("svg.pv-map");
+  if (!wrap || !svg) return;
+  const vz = PV.zoom || (PV.zoom = {z: 1, x: 0, y: 0});
+  const clamp = () => {
+    vz.z = Math.max(1, Math.min(12, vz.z));
+    const vw = m.W / vz.z, vh = m.H / vz.z;
+    vz.x = Math.max(0, Math.min(m.W - vw, vz.x));
+    vz.y = Math.max(0, Math.min(m.H - vh, vz.y));
+    svg.setAttribute("viewBox", `${vz.x.toFixed(1)} ${vz.y.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
+  };
+  const zoomAt = (factor, cx, cy) => {
+    const r = svg.getBoundingClientRect();
+    const fx = r.width ? (cx - r.left) / r.width : 0.5;
+    const fy = r.height ? (cy - r.top) / r.height : 0.5;
+    const oldW = m.W / vz.z, oldH = m.H / vz.z;
+    const mx = vz.x + fx * oldW, my = vz.y + fy * oldH;
+    vz.z = Math.max(1, Math.min(12, vz.z * factor));
+    vz.x = mx - fx * (m.W / vz.z);
+    vz.y = my - fy * (m.H / vz.z);
+    clamp();
+  };
+  wrap.querySelectorAll("[data-pvz]").forEach(b => b.addEventListener("click", e => {
+    e.stopPropagation();
+    const r = svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const act = b.dataset.pvz;
+    if (act === "in") zoomAt(1.6, cx, cy);
+    else if (act === "out") zoomAt(1 / 1.6, cx, cy);
+    else { vz.z = 1; vz.x = 0; vz.y = 0; clamp(); }
+  }));
+  const pts = new Map();
+  let drag = null, pinch = null, moved = false;
+  svg.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.25 : 1 / 1.25, e.clientX, e.clientY); }, {passive: false});
+  svg.addEventListener("dblclick", e => {
+    if (vz.z > 1.5) { vz.z = 1; vz.x = 0; vz.y = 0; clamp(); } else zoomAt(2.2, e.clientX, e.clientY);
+  });
+  svg.addEventListener("pointerdown", e => {
+    if (e.button && e.button !== 0) return;
+    pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+    moved = false;
+    if (pts.size === 1) { drag = {x: e.clientX, y: e.clientY, vx: vz.x, vy: vz.y}; pinch = null; }
+    else if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pinch = {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: vz.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2};
+      drag = null;
+    }
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (pts.size === 2 && pinch) {
+      const [a, b] = [...pts.values()];
+      const nd = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const factor = (pinch.z * (nd / pinch.d)) / vz.z;
+      zoomAt(factor, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      moved = true;
+    } else if (pts.size === 1 && drag && vz.z > 1.01) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.hypot(dx, dy) > 5) { moved = true; svg.classList.add("panning"); }
+      if (moved) {
+        const r = svg.getBoundingClientRect();
+        vz.x = drag.vx - dx * ((m.W / vz.z) / (r.width || 1));
+        vz.y = drag.vy - dy * ((m.H / vz.z) / (r.height || 1));
+        clamp();
+      }
+    }
+  });
+  const end = e => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (pts.size === 0) { drag = null; svg.classList.remove("panning"); }
+  };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+  svg.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  clamp();
 }
 async function pvPick(code, again) {
   if (!again && PV.sel === code) { PV.sel = ""; pvRender(); return; }
