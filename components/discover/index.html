@@ -7469,9 +7469,9 @@ function openImdbSync() {
       </div>
       <div style="${cardSt}">
         <b style="font-size:16px">3. Public IMDb User ID Sync</b>
-        <small style="color:var(--muted);line-height:1.4">Set your IMDb ratings list to <strong>Public</strong>, then enter your ID from your profile URL (<code>imdb.com/user/ur12345678/</code>). Best-effort — IMDb sometimes blocks automated checks.</small>
+        <small style="color:var(--muted);line-height:1.4">Set your IMDb ratings list to <strong>Public</strong>, then enter your ID (<code>ur12345678</code> or <code>p.xxxx</code>) or paste your ratings URL. Best-effort — IMDb sometimes blocks automated checks.</small>
         <div style="display:flex;gap:8px">
-          <input type="text" id="imdbuid" placeholder="ur12345678" value="${esc(savedUid)}" style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--text);font-size:15px">
+          <input type="text" id="imdbuid" placeholder="ur12345678, p.xxxx, or IMDb URL" value="${esc(savedUid)}" style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--text);font-size:15px">
           <button class="btn tint" id="imdbuidsync" type="button">Sync</button>
         </div>
       </div>
@@ -7502,8 +7502,10 @@ function openImdbSync() {
     await imdbSyncWatchlist(imdbParseCSV(txt), st);
   });
   if (uidBtn) uidBtn.addEventListener("click", () => {
-    const uid = (uidIn.value || "").trim();
-    if (!/^ur\d{5,12}$/.test(uid)) { st.textContent = "Enter a valid IMDb user ID (e.g. ur12345678)."; return; }
+    const raw = (uidIn.value || "").trim();
+    const mu = raw.match(/\/user\/((?:ur\d{5,12})|(?:p\.[a-zA-Z0-9_-]{8,48}))/);
+    const uid = mu ? mu[1] : raw;
+    if (!/^(?:ur\d{5,12}|p\.[a-zA-Z0-9_-]{8,48})$/.test(uid)) { st.textContent = "Enter a valid IMDb user ID (ur..., p.xxxx) or paste your ratings URL."; return; }
     store.set("imdbUser", uid);
     const k = "u" + Date.now() + Math.random().toString(36).slice(2, 6);
     st.textContent = "Fetching public ratings from IMDb…";

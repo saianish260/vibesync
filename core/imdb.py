@@ -304,11 +304,13 @@ def library_ratings(items: list, tmdb_key: str) -> dict:
 
 
 def fetch_user_ratings(user_id: str, timeout: float = 12.0) -> dict:
-    """Best-effort fetch of a user's PUBLIC IMDb ratings list (urXXXXXXXX).
+    """Best-effort fetch of a user's PUBLIC IMDb ratings list (urXXXXXXXX, p.xxxx, or full URL).
     Returns {"items": [{"id": "tt...", "r": 8, "title": "..."}], "count": N} or {"error": "..."}."""
-    uid = (user_id or "").strip()
-    if not re.fullmatch(r"ur\d{5,12}", uid):
-        return {"error": "Enter a valid IMDb user ID (e.g. ur12345678)."}
+    raw = (user_id or "").strip()
+    m_url = re.search(r"/user/((?:ur\d{5,12})|(?:p\.[a-zA-Z0-9_-]{8,48}))", raw)
+    uid = m_url.group(1) if m_url else raw
+    if not re.fullmatch(r"(?:ur\d{5,12})|(?:p\.[a-zA-Z0-9_-]{8,48})", uid):
+        return {"error": "Enter a valid IMDb user ID (e.g. ur12345678 or p.xxxxx) or paste your ratings URL."}
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
