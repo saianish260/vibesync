@@ -6063,8 +6063,7 @@ function savedHTML() {
     + (watching.length ? section("Watching", `${watching.length}`) + row(watching.map(i => i.id)) : "")
     + `<div id="comingup"></div>`
     + (saved.length ? section("Saved", `${saved.length} title${saved.length > 1 ? "s" : ""}`) + grid(saved) : "")
-    + (watched.length ? section("Watched", `${watched.length}`) + row(watched.map(i => i.id)) : "")
-    + (rated.length ? section("Rated by you", "latest first") + row(rated.map(i => i.id)) : "");
+    + (watched.length ? section("Watched", `${watched.length}`) + row(watched.map(i => i.id)) : "");
 }
 async function fillComingUp() {
   const box = $("#comingup"); if (!box || !T.key || T.failed) return;
@@ -7351,9 +7350,31 @@ function openProfile() {
     row(`data-tool="sync"`, "🔄", "Sync", "Move your data to another device"),
     tv ? "" : row("data-passport", "🛂", "Cinema Passport", "Your countries and languages, stamped"),
     row("data-imdbsync", "⭐", "IMDb Sync", "Import your ratings & mark them Watched"),
+    RATE_DEV ? row("data-ratedlist", "🌟", "Rated by you", "Filter all your rated titles by score") : "",
     row(`data-tool="wrapped"`, "🎁", "Wrapped", "Your year on VibeSync")].join("");
   openXP(xpTop("Profile", "") + acct + `<div class="pf-list">${rows}</div>`, "acct");
 }
+function openRatedList(filter) {
+  Object.values(RATE.r || {}).forEach(v => { if (v && v.meta && !BY[v.meta.id]) BY[v.meta.id] = rehydrate(v.meta); });
+  const all = Object.entries(RATE.r || {}).filter(([id, v]) => v && BY[id]).sort((a, b) => (b[1].at || 0) - (a[1].at || 0) || b[1].r - a[1].r);
+  const counts = {};
+  all.forEach(([, v]) => { const k = Math.floor(v.r); counts[k] = (counts[k] || 0) + 1; });
+  const stars = Object.keys(counts).map(Number).sort((a, b) => b - a);
+  const sel = filter == null || filter === "" ? "all" : Number(filter);
+  const shown = sel === "all" ? all : all.filter(([, v]) => Math.floor(v.r) === sel);
+  const chips = `<div class="chips" style="margin-bottom:14px">
+    <button class="chip" type="button" data-rf="all" aria-pressed="${sel === "all"}">All <b>${all.length}</b></button>
+    ${stars.map(s => `<button class="chip" type="button" data-rf="${s}" aria-pressed="${sel === s}">★ ${s} <b>${counts[s]}</b></button>`).join("")}
+  </div>`;
+  const body = shown.length ? grid(shown.map(([id]) => BY[id])) : `<div class="empty">No titles rated yet.</div>`;
+  openXP(xpTop("Rated by you", `${shown.length} title${shown.length === 1 ? "" : "s"} · latest first`) + chips + body, "ratedlist");
+}
+document.addEventListener("click", e => {
+  const rl = e.target.closest && e.target.closest("[data-ratedlist]");
+  if (rl) { openRatedList("all"); return; }
+  const rf = e.target.closest && e.target.closest("[data-rf]");
+  if (rf) { openRatedList(rf.dataset.rf === "all" ? "all" : rf.dataset.rf); }
+});
 function imdbParseCSV(text) {
   const lines = String(text || "").split(/\r?\n/).filter(Boolean);
   if (lines.length < 2) return [];
