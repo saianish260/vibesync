@@ -7449,21 +7449,27 @@ async function imdbSyncWatchlist(list, statusEl) {
 }
 function openImdbSync() {
   const savedUid = store.get("imdbUser", "");
+  const cardSt = 'padding:14px 16px;border-radius:16px;background:var(--s1);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px';
+  const taSt = 'width:100%;box-sizing:border-box;min-height:64px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--s2);color:var(--text);font-size:13px;resize:vertical';
   openXP(xpTop("IMDb Sync", "Import your ratings (Watched) and watchlist (Saved)") + `
     <div style="display:flex;flex-direction:column;gap:14px;padding-bottom:24px">
-      <div class="acct-card" style="flex-direction:column;align-items:stretch;gap:10px">
-        <b>1. Import IMDb Ratings CSV (Recommended)</b>
-        <small style="color:var(--muted)">On imdb.com go to <b>Your Ratings → ⋮ → Export</b>, then pick the downloaded CSV file here.</small>
+      <div style="${cardSt}">
+        <b style="font-size:16px">1. Import IMDb Ratings CSV (Recommended)</b>
+        <small style="color:var(--muted);line-height:1.4">On imdb.com go to <strong>Your Ratings → ⋮ → Export</strong>, then choose the CSV file or paste its contents below.</small>
         <input type="file" id="imdbcsv" accept=".csv,text/csv" style="color:var(--text);font-size:14px">
+        <textarea id="imdbcsvtxt" placeholder="Or paste Ratings CSV text here…" style="${taSt}"></textarea>
+        <button class="btn soft" id="imdbcsvbtn" type="button" style="align-self:flex-start">Import pasted ratings</button>
       </div>
-      <div class="acct-card" style="flex-direction:column;align-items:stretch;gap:10px">
-        <b>2. Import IMDb Watchlist CSV</b>
-        <small style="color:var(--muted)">On imdb.com go to <b>Your Watchlist → ⋮ → Export</b>, then pick the downloaded CSV to add them straight to <b>Saved</b>.</small>
+      <div style="${cardSt}">
+        <b style="font-size:16px">2. Import IMDb Watchlist CSV</b>
+        <small style="color:var(--muted);line-height:1.4">On imdb.com go to <strong>Your Watchlist → ⋮ → Export</strong>, then choose the CSV file or paste its contents below to add them to <strong>Saved</strong>.</small>
         <input type="file" id="imdbwlcsv" accept=".csv,text/csv" style="color:var(--text);font-size:14px">
+        <textarea id="imdbwltxt" placeholder="Or paste Watchlist CSV text here…" style="${taSt}"></textarea>
+        <button class="btn soft" id="imdbwlbtn" type="button" style="align-self:flex-start">Import pasted watchlist</button>
       </div>
-      <div class="acct-card" style="flex-direction:column;align-items:stretch;gap:10px">
-        <b>3. Public IMDb User ID Sync</b>
-        <small style="color:var(--muted)">Set your IMDb ratings list to <b>Public</b>, then enter your ID (e.g. <code>ur12345678</code>). Best-effort — IMDb sometimes blocks automated checks.</small>
+      <div style="${cardSt}">
+        <b style="font-size:16px">3. Public IMDb User ID Sync</b>
+        <small style="color:var(--muted);line-height:1.4">Set your IMDb ratings list to <strong>Public</strong>, then enter your ID from your profile URL (<code>imdb.com/user/ur12345678/</code>). Best-effort — IMDb sometimes blocks automated checks.</small>
         <div style="display:flex;gap:8px">
           <input type="text" id="imdbuid" placeholder="ur12345678" value="${esc(savedUid)}" style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--text);font-size:15px">
           <button class="btn tint" id="imdbuidsync" type="button">Sync</button>
@@ -7472,17 +7478,28 @@ function openImdbSync() {
       <p id="imdbstatus" style="color:var(--muted);font-size:14px;margin:2px 4px"></p>
     </div>`, "imdbsync");
   const st = $("#imdbstatus"), file = $("#imdbcsv"), wlFile = $("#imdbwlcsv"), uidIn = $("#imdbuid"), uidBtn = $("#imdbuidsync");
+  const rTxt = $("#imdbcsvtxt"), rBtn = $("#imdbcsvbtn"), wTxt = $("#imdbwltxt"), wBtn = $("#imdbwlbtn");
   if (file) file.addEventListener("change", async () => {
     const f = file.files && file.files[0]; if (!f) return;
     st.textContent = "Reading ratings CSV…";
-    const items = imdbParseCSV(await f.text());
-    await imdbSyncApply(items, st);
+    await imdbSyncApply(imdbParseCSV(await f.text()), st);
+  });
+  if (rBtn) rBtn.addEventListener("click", async () => {
+    const txt = (rTxt && rTxt.value || "").trim();
+    if (!txt) { st.textContent = "Paste your Ratings CSV text first."; return; }
+    st.textContent = "Reading pasted ratings…";
+    await imdbSyncApply(imdbParseCSV(txt), st);
   });
   if (wlFile) wlFile.addEventListener("change", async () => {
     const f = wlFile.files && wlFile.files[0]; if (!f) return;
     st.textContent = "Reading watchlist CSV…";
-    const items = imdbParseCSV(await f.text());
-    await imdbSyncWatchlist(items, st);
+    await imdbSyncWatchlist(imdbParseCSV(await f.text()), st);
+  });
+  if (wBtn) wBtn.addEventListener("click", async () => {
+    const txt = (wTxt && wTxt.value || "").trim();
+    if (!txt) { st.textContent = "Paste your Watchlist CSV text first."; return; }
+    st.textContent = "Reading pasted watchlist…";
+    await imdbSyncWatchlist(imdbParseCSV(txt), st);
   });
   if (uidBtn) uidBtn.addEventListener("click", () => {
     const uid = (uidIn.value || "").trim();
