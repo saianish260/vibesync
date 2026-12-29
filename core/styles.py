@@ -15,8 +15,10 @@ THEMES = {
 }
 
 CSS = r"""
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap');
 :root{--bg:%(bg)s;--s1:%(s1)s;--s2:%(s2)s;--line:%(line)s;--text:%(text)s;--muted:%(muted)s;--accent:%(accent)s;--on-accent:%(on_accent)s;--hot:%(hot)s;}
 html,body,.stApp,[data-testid="stAppViewContainer"]{background:var(--bg)!important;color:var(--text);
   font-family:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}

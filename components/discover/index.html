@@ -8201,10 +8201,12 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#pview.
 #hero:hover .vsarr{opacity:1}#hero .vsarr.l{left:10px}#hero .vsarr.r{right:10px}
 @media (min-width:900px){#vsrow{padding-left:max(16px,calc((100vw - 1180px) / 2 + 18px));padding-right:max(16px,calc((100vw - 1180px) / 2 + 18px));scroll-padding-left:max(16px,calc((100vw - 1180px) / 2 + 18px))}}`;
   document.head.appendChild(st);
-  setInterval(() => {
-    const h = document.querySelector("#hero"), r = document.querySelector("#vsrow"); if (!h || !r || h.querySelector(".vsarr")) return;
+  const _arrTimer = setInterval(() => {
+    const h = document.querySelector("#hero"), r = document.querySelector("#vsrow"); if (!h || !r) return;
+    if (h.querySelector(".vsarr")) { clearInterval(_arrTimer); return; }
     ["l", "r"].forEach(k => { const b = document.createElement("button"); b.className = "vsarr " + k; b.setAttribute("aria-label", k === "l" ? "Previous" : "Next");
       b.textContent = k === "l" ? "‹" : "›"; b.addEventListener("click", e => { e.stopPropagation(); r.scrollBy({left: (k === "l" ? -1 : 1) * r.clientWidth * .8, behavior: "smooth"}); }); h.appendChild(b); });
+    clearInterval(_arrTimer);
   }, 800);
 })();
 
@@ -8249,10 +8251,9 @@ window.addEventListener("message", e => {
   fitHeight();
 });
 send("streamlit:componentReady", {apiVersion: 1});
-// Standalone fallback (opened directly, or if the render message never arrives). Inside Streamlit it waits much
-// longer: starting early from the static copy and then switching to the live data when it arrives looked like
-// two different apps flashing one after the other.
-setTimeout(() => { if (!D) fetch("catalog.json").then(r => r.json()).then(boot).catch(e => console.error("VibeSync boot:", e && e.stack || e)); }, window.parent !== window ? 10000 : 900);
+// Standalone fallback (opened directly, or if the render message never arrives). Inside Streamlit it waits a bit
+// longer so live data usually arrives first, without stalling for 10 seconds.
+setTimeout(() => { if (!D) fetch("catalog.json").then(r => r.json()).then(boot).catch(e => console.error("VibeSync boot:", e && e.stack || e)); }, window.parent !== window ? 3500 : 900);
 fitHeight();
 })();
 </script>

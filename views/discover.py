@@ -25,13 +25,27 @@ DIR = Path(__file__).resolve().parent.parent / "components" / "discover"
 _component = components.declare_component("vibesync_discover", path=str(DIR))
 
 
+_LAST_CATALOG_KEY: tuple | None = None
+
+
+@st.cache_data(show_spinner=False)
+def _base_catalog() -> dict:
+    """Cached base catalog payload (avoids rebuilding the JSON dict on every rerun)."""
+    return catalog_payload()
+
+
 def _write_catalog(payload: dict) -> None:
     """Also keep catalog.json next to index.html (used if the component is opened directly)."""
+    global _LAST_CATALOG_KEY
+    sig = (payload.get("updated"), tuple((it["id"], it.get("imdb")) for it in payload.get("items", ())))
+    if sig == _LAST_CATALOG_KEY:
+        return
     text = json.dumps(payload, ensure_ascii=False)
     path = DIR / "catalog.json"
     try:
         if not path.exists() or path.read_text(encoding="utf-8") != text:
             path.write_text(text, encoding="utf-8")
+        _LAST_CATALOG_KEY = sig
     except OSError:
         pass
 
@@ -186,12 +200,14 @@ def _watch_links(url: str) -> dict[str, str]:
 
 
 def render(theme: str) -> dict | None:
-    payload = catalog_payload()
+    base = _base_catalog()
     # the hand-picked library's IMDb ratings: today's numbers from IMDb's daily file (worked out in the background)
-    today = library_ratings(payload["items"], tmdb_key())
-    for it in payload["items"]:
-        if it["id"] in today:
-            it["imdb"] = round(float(today[it["id"]]), 1)
+    today = library_ratings(base["items"], tmdb_key())
+    if today:
+        items = [({**it, "imdb": round(float(today[it["id"]]), 1)} if it["id"] in today else it) for it in base["items"]]
+        payload = {**base, "items": items}
+    else:
+        payload = base
     _write_catalog(payload)
     resolved = st.session_state.setdefault("vs_resolved", {})
     langs = st.session_state.setdefault("vs_langs", {})
