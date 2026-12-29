@@ -6518,7 +6518,8 @@ function releaseOf(d, type) {
 }
 
 /* ───────────── Your rating: 0–10, decimals allowed, kept to 2 places (8.756 → 8.76) ───────────── */
-const RATE = {r: store.get("ratings", {})};
+const _rawRatings = store.get("ratings", {});
+const RATE = {r: (_rawRatings && _rawRatings.r && typeof _rawRatings.r === "object" && !("at" in _rawRatings.r)) ? _rawRatings.r : (_rawRatings || {})};
 const fmtR = v => String(Math.round(v * 100) / 100);
 function parseRating(s) {
   const t = String(s == null ? "" : s).trim().replace(",", ".");
@@ -7431,7 +7432,7 @@ async function imdbSyncApply(list, statusEl) {
     }
   }
   store.set("status", X.st);
-  store.set("ratings", RATE);
+  store.set("ratings", RATE.r);
   if (typeof AUTH !== "undefined" && AUTH.user) { AUTH.dirty = true; try { cloudSave(true); } catch (_) {} }
   savedLive();
   log(`Done! Marked ${matched} as Watched, saved ${rated} ratings${skipped ? ` (${skipped} not found)` : ""}.`);
