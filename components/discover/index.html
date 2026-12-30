@@ -1690,7 +1690,7 @@ function panelHTML(tab) {
       + platformsHTML();
   }
   if (tab === "saved") return savedHTML();
-  return (D.rows[tab] || []).filter(([t]) => t !== "Apple TV movies").map(([t, ids]) => { const f = ids.filter(id => !isWatched(id)); return f.length ? section(t, `${f.length} title${f.length === 1 ? "" : "s"}`) + row(f) : ""; }).join("") + liveRowsHTML(tab);
+  return (D.rows[tab] || []).filter(([t]) => t !== "Apple TV movies" && t !== "Pan-India hits").map(([t, ids]) => { const f = ids.filter(id => !isWatched(id)); return f.length ? section(t, `${f.length} title${f.length === 1 ? "" : "s"}`) + row(f) : ""; }).join("") + liveRowsHTML(tab);
 }
 function movePill() {
   const sel = $('.tab[aria-selected="true"]'), pill = $("#pill");
@@ -4691,12 +4691,13 @@ const LIVE = {
            ["Popular anime right now", "/discover/tv", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}]],
   anime: [["More anime series", "/discover/tv", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}],
           ["More anime movies", "/discover/movie", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}]],
-  movie: [["More Telugu movies", "/discover/movie", {with_original_language: "te", region: "IN", watch_region: "IN", with_release_type: "4|6", with_watch_monetization_types: "flatrate|free|ads", sort_by: "release_date.desc", "release_date.lte": new Date().toISOString().slice(0, 10)}],
+  movie: [["Pan-India hits", "/discover/movie", Object.assign({with_origin_country: "IN", "vote_count.gte": 120, "vote_average.gte": 6.4}, STREAM)],
+          ["Telugu movies", "/discover/movie", Object.assign({with_original_language: "te"}, STREAM)],
           ["Tamil movies", "/discover/movie", Object.assign({with_original_language: "ta"}, STREAM)],
           ["Hindi movies", "/discover/movie", Object.assign({with_original_language: "hi"}, STREAM)],
           ["Malayalam movies", "/discover/movie", Object.assign({with_original_language: "ml"}, STREAM)],
           ["Hollywood on Indian OTT", "/discover/movie", Object.assign({with_original_language: "en"}, STREAM)]],
-  series: [["More Indian series", "/discover/tv", Object.assign({with_origin_country: "IN"}, STREAM)],
+  series: [["Indian series", "/discover/tv", Object.assign({with_origin_country: "IN"}, STREAM)],
            ["International series", "/discover/tv", Object.assign({with_original_language: "en"}, STREAM)],
            ["K-dramas", "/discover/tv", Object.assign({with_original_language: "ko"}, STREAM)]],
 };
@@ -4863,8 +4864,11 @@ function liveRowHTML(key) {
 }
 function liveRowsHTML(tab) {
   if (!T.key || T.failed || !LIVE[tab]) return "";
-  const extra = {movie: ["plat|appletv|movie", "plat|sunnxt|movie"], series: ["plat|appletv|tv", "plat|sunnxt|tv"]}[tab] || [];   // endless Apple TV catalogue rows
-  return extra.map(liveRowHTML).join("") + LIVE[tab].map((d, i) => noAnime() && animeDef(d[2]) ? "" : liveRowHTML(`${tab}|${i}`)).join("");
+  const extra = {
+    movie: ["plat|netflix|movie", "plat|prime|movie", "plat|hotstar|movie", "plat|sonyliv|movie", "plat|zee5|movie", "plat|aha|movie", "plat|appletv|movie", "plat|sunnxt|movie"],
+    series: ["plat|netflix|tv", "plat|prime|tv", "plat|hotstar|tv", "plat|sonyliv|tv", "plat|zee5|tv", "plat|aha|tv", "plat|appletv|tv", "plat|sunnxt|tv"],
+  }[tab] || [];
+  return LIVE[tab].map((d, i) => noAnime() && animeDef(d[2]) ? "" : liveRowHTML(`${tab}|${i}`)).join("") + extra.map(liveRowHTML).join("");
 }
 function platformsHTML() {
   if (!T.key || T.failed) return "";
@@ -4880,13 +4884,32 @@ async function showPlatform(k) {
   box.innerHTML = liveRowHTML(`plat|${k}|movie`) + liveRowHTML(`plat|${k}|tv`) + platSoonHTML(k);
   fillLive(box); fillPlatSoon(k);
 }
+let _liveIO = null;
 function fillLive(root) {
   if (!T.key || T.failed) return;
-  root.querySelectorAll("[data-live]").forEach(el => {
+  if (_liveIO) { try { _liveIO.disconnect(); } catch (_) {} _liveIO = null; }
+  const els = [...root.querySelectorAll("[data-live]")];
+  const lazy = [];
+  els.forEach((el, idx) => {
     const st = liveState[el.dataset.live];
-    if (st && st.ids.length) el.innerHTML = st.ids.map(id => BY[id]).filter(Boolean).map(card).join("");
-    else loadLive(el.dataset.live);
+    if (st && st.ids.length) {
+      el.innerHTML = st.ids.map(id => BY[id]).filter(Boolean).map(card).join("");
+    } else if (idx < 3 || !("IntersectionObserver" in window)) {
+      loadLive(el.dataset.live);
+    } else {
+      lazy.push(el);
+    }
   });
+  if (lazy.length) {
+    _liveIO = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        _liveIO.unobserve(en.target);
+        loadLive(en.target.dataset.live);
+      });
+    }, {rootMargin: "650px 0px"});
+    lazy.forEach(el => _liveIO.observe(el));
+  }
 }
 let _tottWaiters = [], _tottRequested = false;
 function gotTeluguOtt(list) {
@@ -4956,14 +4979,19 @@ async function loadTeluguOttRow() {
 }
 async function loadLive(key) {
   const st = liveState[key] || (liveState[key] = {ids: [], page: 0, total: 1, busy: false});
-  const rnd = key.startsWith("plat|");                 // platform rows: random pages from the top ~300, shuffled
+  const rnd = key.startsWith("plat|") || key.startsWith("movie|") || key.startsWith("series|");
   if (st.busy || (rnd ? st.order && !st.order.length : (st.page >= st.total || st.page >= 20))) return;
   st.busy = true;
   try {
     if (key.startsWith("plat|")) await ensureProviders();
     const def = liveDef(key);
+    if (key.startsWith("plat|") && !(def.params && def.params.with_watch_providers)) {
+      const el = document.querySelector(`[data-live="${CSS.escape(key)}"]`);
+      if (el && el.parentElement) el.parentElement.remove();
+      st.total = 0; return;
+    }
     let pg = st.page + 1;
-    if (rnd) pg = st.order ? st.order.shift() : 1 + Math.floor(Math.random() * 5);
+    if (rnd) pg = st.order ? st.order.shift() : 1 + Math.floor(Math.random() * 4);
     let j;
     if (key === "foryou|1") {
       j = await loadTeluguOttRow();
