@@ -199,28 +199,6 @@ def _watch_links(url: str) -> dict[str, str]:
         return {}
 
 
-_TELUGU_OTT: dict = {"items": None, "busy": False}
-
-
-def _telugu_ott_warm() -> list[dict] | None:
-    import threading as _th
-    if not _TELUGU_OTT["busy"]:
-        _TELUGU_OTT["busy"] = True
-
-        def work():
-            try:
-                res = fetch_latest_telugu_ott(days=14)
-                if res:
-                    _TELUGU_OTT["items"] = res
-            except Exception:
-                pass
-            finally:
-                _TELUGU_OTT["busy"] = False
-
-        _th.Thread(target=work, daemon=True).start()
-    return _TELUGU_OTT["items"]
-
-
 def render(theme: str) -> dict | None:
     base = _base_catalog()
     # the hand-picked library's IMDb ratings: today's numbers from IMDb's daily file (worked out in the background)
@@ -238,7 +216,12 @@ def render(theme: str) -> dict | None:
     book = st.session_state.setdefault("vs_book", {})
     telugu_ott = st.session_state.get("vs_telugu_ott")
     if telugu_ott is None:
-        telugu_ott = _telugu_ott_warm()
+        try:
+            telugu_ott = fetch_latest_telugu_ott(days=14)
+            if telugu_ott:
+                st.session_state["vs_telugu_ott"] = telugu_ott
+        except Exception:
+            telugu_ott = []
     value = _component(catalog=payload, theme=theme, tmdbKey=tmdb_key(), ytKey=youtube_key(), omdbKey=omdb_key(), firebase=firebase_config(), resolved=resolved, langs=langs, news=news,
                        imdb=imdb, book=book, teluguOtt=telugu_ott, key="discover", default=None)
     if isinstance(value, dict) and value.get("teluguOtt") and value.get("n") != st.session_state.get("_tott_n"):
@@ -246,7 +229,6 @@ def render(theme: str) -> dict | None:
         try:
             res = fetch_latest_telugu_ott(days=14)
             if res:
-                _TELUGU_OTT["items"] = res
                 st.session_state["vs_telugu_ott"] = res
         except Exception:
             pass

@@ -2182,7 +2182,13 @@ document.addEventListener("click", e => {
     t.disabled = true;
     try { toast("Refreshing…"); } catch (_) {}
     requestAnimationFrame(() => {
-      try { window.top.location.reload(); } catch (_) { location.reload(); }
+      try {
+        const u = new URL(window.top.location.href);
+        u.searchParams.set("_r", Date.now());
+        window.top.location.replace(u.toString());
+      } catch (_) {
+        location.reload();
+      }
     });
     return;
   }
@@ -4681,7 +4687,7 @@ const T = {key: "", base: "https://api.themoviedb.org/3", cache: new Map(), prov
 const STREAM = {watch_region: "IN", with_watch_monetization_types: "flatrate|free|ads", sort_by: "popularity.desc"};
 const LIVE = {
   foryou: [["Trending this week", "/trending/all/week", {}],
-           ["Latest Telugu titles in OTT", "/discover/movie", {with_original_language: "te|ta|ml|kn|hi|en", region: "IN", watch_region: "IN", with_release_type: "4|6", with_watch_monetization_types: "flatrate|free|ads", sort_by: "release_date.desc", "release_date.lte": new Date().toISOString().slice(0, 10)}],
+           ["Latest Telugu titles in OTT", "/discover/movie", {}],
            ["Popular anime right now", "/discover/tv", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}]],
   anime: [["More anime series", "/discover/tv", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}],
           ["More anime movies", "/discover/movie", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}]],
@@ -4901,19 +4907,47 @@ async function hydrateTeluguOtt(list) {
     } catch (_) { return null; }
   }))).filter(Boolean);
 }
+async function jwTeluguBrowser(days) {
+  const Q = `query($d: Date!, $f: TitleFilter) {
+    newTitles(country: IN, date: $d, first: 100, filter: $f, pageType: NEW, priceDrops: false) {
+      edges { node { id objectType
+        content(country: IN, language: "en") { title originalReleaseYear externalIds { tmdbId } }
+        ... on Season { show { content(country: IN, language: "en") { title originalReleaseYear externalIds { tmdbId } } } }
+        offers(country: IN, platform: WEB) { monetizationType audioLanguages package { clearName } }
+      } }
+    }
+  }`;
+  const now = Date.now(), minY = new Date().getFullYear() - 1;
+  const dates = Array.from({length: days || 10}, (_, i) => new Date(now - i * 864e5).toISOString().slice(0, 10));
+  const dayEdges = await Promise.all(dates.map(d =>
+    timeout(fetch("https://apis.justwatch.com/graphql", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({query: Q, variables: {d, f: {monetizationTypes: ["FLATRATE", "FREE", "ADS"]}}})
+    }).then(r => r.json()).then(j => (((j.data || {}).newTitles || {}).edges) || []), 6000).catch(() => [])
+  ));
+  const seen = new Set(), out = [];
+  dayEdges.forEach(edges => edges.forEach(e => {
+    const n = (e || {}).node || {}, c = n.content || {}, base = (n.show && n.show.content) || c;
+    const yr = base.originalReleaseYear || c.originalReleaseYear || 0;
+    if (!yr || yr < minY) return;
+    const offs = (n.offers || []).filter(o => ["FLATRATE", "FREE", "ADS"].includes(o.monetizationType) && (o.audioLanguages || []).includes("te"));
+    if (!offs.length) return;
+    const apps = offs.map(o => (o.package || {}).clearName || "").filter(nm => nm && !/channel/i.test(nm));
+    if (!apps.length) return;
+    const rawId = String(((base.externalIds || c.externalIds || {}).tmdbId) || "").split(":")[0];
+    if (!/^\d+$/.test(rawId)) return;
+    const kind = (n.objectType === "SHOW" || n.objectType === "SHOW_SEASON") ? "tv" : "movie";
+    const key = kind + ":" + rawId;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({kind, tmdb: Number(rawId)});
+  }));
+  return out;
+}
 async function loadTeluguOttRow() {
   try { localStorage.removeItem("vs.teluguOttV1"); localStorage.removeItem("vs.liveCache_live_foryou_1"); } catch (_) {}
   let list = Array.isArray(args.teluguOtt) && args.teluguOtt.length ? args.teluguOtt : null;
-  if (!list) {
-    list = await new Promise(res => {
-      _tottWaiters.push(res);
-      if (!_tottRequested) {
-        _tottRequested = true;
-        send("streamlit:setComponentValue", {value: {theme: document.documentElement.dataset.theme, teluguOtt: 1, n: Date.now()}, dataType: "json"});
-      }
-      setTimeout(() => res(null), 10000);
-    });
-  }
+  if (!list) list = await jwTeluguBrowser(12);
   if (list && list.length) {
     const out = await hydrateTeluguOtt(list);
     if (out.length) return {page: 1, total_pages: 1, results: out};
