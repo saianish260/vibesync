@@ -4682,7 +4682,6 @@ const STREAM = {watch_region: "IN", with_watch_monetization_types: "flatrate|fre
 const LIVE = {
   foryou: [["Trending this week", "/trending/all/week", {}],
            ["Latest Telugu movies on OTT", "/discover/movie", {with_original_language: "te", region: "IN", watch_region: "IN", with_release_type: "4|6", with_watch_monetization_types: "flatrate|free|ads", sort_by: "release_date.desc", "release_date.lte": new Date().toISOString().slice(0, 10)}],
-           ["Upcoming Telugu movies to OTT", "/discover/movie", {with_original_language: "te", region: "IN", with_release_type: "4|5|6", sort_by: "release_date.asc", "release_date.gte": new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10), "release_date.lte": new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10)}],
            ["Popular anime right now", "/discover/tv", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}]],
   anime: [["More anime series", "/discover/tv", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}],
           ["More anime movies", "/discover/movie", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}]],
@@ -4894,7 +4893,7 @@ async function loadLive(key) {
     let pg = st.page + 1;
     if (rnd) pg = st.order ? st.order.shift() : 1 + Math.floor(Math.random() * 5);
     let j;
-    const isCachedRow = key.startsWith("live|foryou|1") || key.startsWith("live|foryou|2");
+    const isCachedRow = key.startsWith("live|foryou|1");
     if (isCachedRow && pg === 1) {
       const ck = "liveCache_" + key.replace(/[^a-z0-9]/gi, "_");
       const saved = store.get(ck, null);
