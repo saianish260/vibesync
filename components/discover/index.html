@@ -5541,19 +5541,37 @@ async function cachedRef(it) {                // the strict title match (tmdbRef
   return ref;
 }
 async function savedSeeds(type) {
-  const ids = [...favs].reverse().filter(id => BY[id]).slice(0, 40);
+  const ready = [...favs].map(id => BY[id]).filter(it => it && (it.tmdb || TREF[it.id]));
+  if (ready.length >= 4) {
+    return shuffle(ready.map(it => it.tmdb || TREF[it.id]).filter(r => r && r.type === type)).slice(0, 4);
+  }
+  const ids = [...favs].reverse().filter(id => BY[id]).slice(0, 12);
   const refs = await Promise.all(ids.map(id => cachedRef(BY[id]).catch(() => null)));
-  return shuffle(refs.filter(r => r && r.type === type)).slice(0, 8);
+  return shuffle(refs.filter(r => r && r.type === type)).slice(0, 4);
+}
+async function fetchTasteFresh(type, page) {
+  const seeds = await savedSeeds(type);
+  if (!seeds.length) return null;
+  const lists = await Promise.all(seeds.map(s => tget(`/${s.type}/${s.id}/recommendations`, {page}).then(j => shuffle(j.results || [])).catch(() => [])));
+  const savedTmdb = new Set(seeds.map(s => s.id)), out = [], seen = new Set();
+  for (let i = 0; i < 15; i++) lists.forEach(l => { const x = l[i]; if (x && !savedTmdb.has(x.id) && !seen.has(x.id)) { seen.add(x.id); out.push(x); } });
+  const results = shuffle(out).slice(0, 36);
+  if (results.length) { try { store.set("tasteCache_" + type, results); } catch (_) {} }
+  return results;
 }
 async function loadSavedTaste(key, st) {
   const type = key.split("|")[1];
-  if (!st.seeds) st.seeds = await savedSeeds(type);
-  if (!st.seeds.length) return null;                 // nothing of this kind saved: use the learned-taste row instead
   const page = st.page === 0 ? (1 + Math.floor(Math.random() * 2)) : (st.page + 1);
-  const lists = await Promise.all(st.seeds.map(s => tget(`/${s.type}/${s.id}/recommendations`, {page}).then(j => shuffle(j.results || [])).catch(() => [])));
-  const savedTmdb = new Set(st.seeds.map(s => s.id)), out = [];
-  for (let i = 0; i < 20; i++) lists.forEach(l => { if (l[i]) out.push(l[i]); });     // take turns between saved titles
-  return {page, total_pages: 4, results: shuffle(out.filter(r => !savedTmdb.has(r.id)))};
+  if (st.page === 0) {
+    const cached = store.get("tasteCache_" + type, null);
+    if (Array.isArray(cached) && cached.length) {
+      setTimeout(() => { fetchTasteFresh(type, 1 + Math.floor(Math.random() * 2)).catch(() => {}); }, 800);
+      return {page: 1, total_pages: 4, results: shuffle(cached)};
+    }
+  }
+  const results = await fetchTasteFresh(type, page);
+  if (!results || !results.length) return null;
+  return {page, total_pages: 4, results};
 }
 function tasteDef(type) {
   const tags = topOf(X.taste.t, 2), l = topOf(X.taste.l, 1)[0];
