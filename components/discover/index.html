@@ -1211,6 +1211,8 @@ html.sheeting #app *, html.sheeting #bnav, html.sheeting .bnav{backdrop-filter:n
 .btn.soft,.chip,.fact,.tag,.acct-card,.pf-row,.nooffer,.recap,.status-card,.srow{background:#000}
 .chip.mxchip{color:#fff!important;background:#000!important;border:1px solid rgba(255,255,255,.22)!important}
 .chip[aria-pressed="true"]{background:var(--text)!important;color:#000!important;border-color:var(--text)!important}
+@keyframes vsSpin{to{transform:rotate(360deg)}}
+[data-refresh].spinning svg{animation:vsSpin .65s linear infinite}
 </style>
 </head>
 <body>
@@ -2175,7 +2177,15 @@ document.addEventListener("click", e => {
   if (!t || !t.closest("#themes,[data-theme-btn]")) $("#themes").classList.remove("on");
   if (!e.target.closest("#sndp,[data-sound]")) $("#sndp").classList.remove("on");
   if (!t) return;
-  if (t.hasAttribute("data-refresh")) { try { toast("Refreshing…"); } catch (_) {} try { window.top.location.reload(); } catch (_) { location.reload(); } return; }
+  if (t.hasAttribute("data-refresh")) {
+    t.classList.add("spinning");
+    t.disabled = true;
+    try { toast("Refreshing…"); } catch (_) {}
+    requestAnimationFrame(() => {
+      try { window.top.location.reload(); } catch (_) { location.reload(); }
+    });
+    return;
+  }
   if (t.dataset.open) { e.preventDefault(); openSheet(t.dataset.open, t); return; }
   if (t.dataset.tab) { setTab(t.dataset.tab); buzz(); return; }
   if (t.dataset.mood) { setMood(t.dataset.mood); buzz(); return; }
