@@ -1723,7 +1723,7 @@ function alignTab(tab) {
   const scTop = doc ? 0 : sc.getBoundingClientRect().top;
   const stuck = (parseFloat(getComputedStyle(tabs).top) || 0) + tabs.offsetHeight;      // where the tab bar sits once stuck
   const heads = [...p.querySelectorAll(".sec")];
-  const head = tab === "saved" ? (heads.find(h => /^\s*Watching\b/.test(h.textContent)) || heads[0]) : null;
+  const head = tab === "saved" ? (heads.find(h => /^\s*Watching\b/.test(h.textContent)) || heads[0]) : heads[0];
   const target = head || p;
   const y = Math.max(0, Math.round(sc.scrollTop + target.getBoundingClientRect().top - scTop - stuck - (head ? 14 : 4)));
   if (Math.abs(y - sc.scrollTop) > 2) sc.scrollTo({top: y, behavior: REDUCED ? "auto" : "smooth"});
@@ -2187,7 +2187,7 @@ document.addEventListener("click", e => {
     return;
   }
   if (t.dataset.open) { e.preventDefault(); openSheet(t.dataset.open, t); return; }
-  if (t.dataset.tab) { setTab(t.dataset.tab); buzz(); return; }
+  if (t.dataset.tab) { setTab(t.dataset.tab, true); buzz(); return; }
   if (t.dataset.mood) { setMood(t.dataset.mood); buzz(); return; }
   if (t.dataset.plat) { showPlatform(t.dataset.plat); buzz(); return; }
   if (t.dataset.dot) { showSlide(+t.dataset.dot); startHero(); return; }
@@ -4882,6 +4882,57 @@ function fillLive(root) {
     else loadLive(el.dataset.live);
   });
 }
+let _tottWaiters = [], _tottRequested = false;
+function gotTeluguOtt(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  const w = _tottWaiters.splice(0);
+  w.forEach(fn => fn(list));
+  // refresh cache quietly in background if stale
+  try {
+    const c = store.get("teluguOttV1", null);
+    if (!c || Date.now() - (c.at || 0) > 1800e3) hydrateTeluguOtt(list).catch(() => {});
+  } catch (_) {}
+}
+async function hydrateTeluguOtt(list) {
+  const slice = (list || []).slice(0, 30);
+  const out = (await Promise.all(slice.map(async x => {
+    try {
+      const d = await tget(`/${x.kind}/${x.tmdb}`, {});
+      if (!d || !d.poster_path) return null;
+      return Object.assign({}, d, {
+        media_type: x.kind,
+        genre_ids: (d.genres || []).map(g => g.id),
+      });
+    } catch (_) { return null; }
+  }))).filter(Boolean);
+  if (out.length) {
+    try { store.set("teluguOttV1", {at: Date.now(), results: out}); } catch (_) {}
+  }
+  return out;
+}
+async function loadTeluguOttRow() {
+  const cached = store.get("teluguOttV1", null);
+  if (cached && Array.isArray(cached.results) && cached.results.length) {
+    if (Date.now() - (cached.at || 0) > 1800e3) {
+      if (Array.isArray(args.teluguOtt) && args.teluguOtt.length) hydrateTeluguOtt(args.teluguOtt).catch(() => {});
+      else if (!_tottRequested) { _tottRequested = true; send("streamlit:setComponentValue", {teluguOtt: 1, n: ++msgN}); }
+    }
+    return {page: 1, total_pages: 1, results: cached.results};
+  }
+  let list = Array.isArray(args.teluguOtt) && args.teluguOtt.length ? args.teluguOtt : null;
+  if (!list) {
+    list = await new Promise(res => {
+      _tottWaiters.push(res);
+      if (!_tottRequested) { _tottRequested = true; send("streamlit:setComponentValue", {teluguOtt: 1, n: ++msgN}); }
+      setTimeout(() => res(null), 12000);
+    });
+  }
+  if (list && list.length) {
+    const out = await hydrateTeluguOtt(list);
+    if (out.length) return {page: 1, total_pages: 1, results: out};
+  }
+  return await tget("/discover/movie", {with_original_language: "te", region: "IN", watch_region: "IN", with_release_type: "4|6", with_watch_monetization_types: "flatrate|free|ads", sort_by: "release_date.desc", "release_date.lte": new Date().toISOString().slice(0, 10)});
+}
 async function loadLive(key) {
   const st = liveState[key] || (liveState[key] = {ids: [], page: 0, total: 1, busy: false});
   const rnd = key.startsWith("plat|");                 // platform rows: random pages from the top ~300, shuffled
@@ -4893,23 +4944,8 @@ async function loadLive(key) {
     let pg = st.page + 1;
     if (rnd) pg = st.order ? st.order.shift() : 1 + Math.floor(Math.random() * 5);
     let j;
-    const isCachedRow = key.startsWith("live|foryou|1");
-    if (isCachedRow && pg === 1) {
-      const ck = "liveCache_" + key.replace(/[^a-z0-9]/gi, "_");
-      const saved = store.get(ck, null);
-      if (saved && Array.isArray(saved.results) && saved.results.length) {
-        j = saved;
-        tget(def.path, Object.assign({page: 1}, def.params)).then(freshJ => {
-          if (freshJ && Array.isArray(freshJ.results) && freshJ.results.length) {
-            try { store.set(ck, {page: 1, total_pages: freshJ.total_pages || 1, results: freshJ.results.slice(0, 30)}); } catch (_) {}
-          }
-        }).catch(() => {});
-      } else {
-        j = await tget(def.path, Object.assign({page: pg}, def.params));
-        if (j && Array.isArray(j.results) && j.results.length) {
-          try { store.set(ck, {page: 1, total_pages: j.total_pages || 1, results: j.results.slice(0, 30)}); } catch (_) {}
-        }
-      }
+    if (key === "live|foryou|1") {
+      j = await loadTeluguOttRow();
     } else {
       j = (key.startsWith("taste|") && await loadSavedTaste(key, st)) || await tget(def.path, Object.assign({page: pg}, def.params));
     }
@@ -4923,7 +4959,7 @@ async function loadLive(key) {
     const seen = new Set(st.ids);
     const fresh = (j.results || []).map(r => fromTmdb(r, def.type)).filter(it => it && !favs.has(it.id) && !isWatched(it.id) && !seen.has(it.id) && (seen.add(it.id), true));
     // rows filtered to "streaming in India" vouch for their titles; trending lists also carry upcoming films
-    if (def.params && def.params.with_watch_monetization_types) fresh.forEach(it => { if (it.tmdb) it.streams = true; });
+    if ((def.params && def.params.with_watch_monetization_types) || key === "live|foryou|1") fresh.forEach(it => { if (it.tmdb) it.streams = true; });
     fresh.forEach(it => st.ids.push(it.id));
     const el = document.querySelector(`[data-live="${CSS.escape(key)}"]`);
     if (el) {
@@ -8594,6 +8630,7 @@ window.addEventListener("message", e => {
   if (args.news && typeof args.news === "object" && D) gotServerNews(args.news);
   if (args.book && typeof args.book === "object" && D) gotServerBook(args.book);
   if (args.imdb && typeof args.imdb === "object" && D) gotServerImdb(args.imdb);
+  if (Array.isArray(args.teluguOtt) && D) gotTeluguOtt(args.teluguOtt);
   if (args.catalog) boot(args.catalog);
   if (args.resolved && typeof args.resolved === "object") {
     let fresh = false;

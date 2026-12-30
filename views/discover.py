@@ -16,7 +16,7 @@ import streamlit.components.v1 as components
 
 from core.data import catalog_payload
 from core.imdb import downloading as _imdb_downloading, fetch_user_ratings as _imdb_user_ratings, imdb_id, library_ratings, live_rating, rating as _imdb_rating, ratings_table
-from core.langs import fetch_langs
+from core.langs import fetch_latest_telugu_ott, fetch_langs
 from core.news import fetch_news
 from core import book as _book
 from core.watchlinks import fetch_watch_links, is_watch_url
@@ -199,6 +199,32 @@ def _watch_links(url: str) -> dict[str, str]:
         return {}
 
 
+_TELUGU_OTT: dict = {"items": None, "at": 0.0, "busy": False}
+
+
+def _telugu_ott_warm() -> list[dict] | None:
+    import threading as _th, time as _t
+    now = _t.time()
+    if _TELUGU_OTT["items"] is not None and now - _TELUGU_OTT["at"] < 2 * 3600:
+        return _TELUGU_OTT["items"]
+    if not _TELUGU_OTT["busy"]:
+        _TELUGU_OTT["busy"] = True
+
+        def work():
+            try:
+                res = fetch_latest_telugu_ott()
+                if res:
+                    _TELUGU_OTT["items"] = res
+                    _TELUGU_OTT["at"] = _t.time()
+            except Exception:
+                pass
+            finally:
+                _TELUGU_OTT["busy"] = False
+
+        _th.Thread(target=work, daemon=True).start()
+    return _TELUGU_OTT["items"]
+
+
 def render(theme: str) -> dict | None:
     base = _base_catalog()
     # the hand-picked library's IMDb ratings: today's numbers from IMDb's daily file (worked out in the background)
@@ -214,8 +240,21 @@ def render(theme: str) -> dict | None:
     news = st.session_state.setdefault("vs_news", {})
     imdb = st.session_state.setdefault("vs_imdb", {})
     book = st.session_state.setdefault("vs_book", {})
+    telugu_ott = _telugu_ott_warm()
     value = _component(catalog=payload, theme=theme, tmdbKey=tmdb_key(), ytKey=youtube_key(), omdbKey=omdb_key(), firebase=firebase_config(), resolved=resolved, langs=langs, news=news,
-                       imdb=imdb, book=book, key="discover", default=None)
+                       imdb=imdb, book=book, teluguOtt=telugu_ott, key="discover", default=None)
+    if isinstance(value, dict) and value.get("teluguOtt") and value.get("n") != st.session_state.get("_tott_n"):
+        st.session_state._tott_n = value.get("n")
+        if _TELUGU_OTT["items"] is None:
+            try:
+                import time as _t
+                res = fetch_latest_telugu_ott()
+                if res:
+                    _TELUGU_OTT["items"] = res
+                    _TELUGU_OTT["at"] = _t.time()
+            except Exception:
+                pass
+        st.rerun()
     # When a live title's sheet opens, the screen asks for that title's exact per-app links.
     req = value.get("resolve") if isinstance(value, dict) else None
     if req and value.get("n") != st.session_state.get("_resolve_n"):
