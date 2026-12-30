@@ -5540,19 +5540,19 @@ async function cachedRef(it) {                // the strict title match (tmdbRef
   return ref;
 }
 async function savedSeeds(type) {
-  const ids = [...favs].reverse().filter(id => BY[id]).slice(0, 24);   // newest saves first
+  const ids = [...favs].reverse().filter(id => BY[id]).slice(0, 40);
   const refs = await Promise.all(ids.map(id => cachedRef(BY[id]).catch(() => null)));
-  return refs.filter(r => r && r.type === type).slice(0, 8);
+  return shuffle(refs.filter(r => r && r.type === type)).slice(0, 8);
 }
 async function loadSavedTaste(key, st) {
   const type = key.split("|")[1];
   if (!st.seeds) st.seeds = await savedSeeds(type);
   if (!st.seeds.length) return null;                 // nothing of this kind saved: use the learned-taste row instead
-  const page = st.page + 1;
-  const lists = await Promise.all(st.seeds.map(s => tget(`/${s.type}/${s.id}/recommendations`, {page}).then(j => j.results || []).catch(() => [])));
+  const page = st.page === 0 ? (1 + Math.floor(Math.random() * 2)) : (st.page + 1);
+  const lists = await Promise.all(st.seeds.map(s => tget(`/${s.type}/${s.id}/recommendations`, {page}).then(j => shuffle(j.results || [])).catch(() => [])));
   const savedTmdb = new Set(st.seeds.map(s => s.id)), out = [];
   for (let i = 0; i < 20; i++) lists.forEach(l => { if (l[i]) out.push(l[i]); });     // take turns between saved titles
-  return {page, total_pages: 3, results: out.filter(r => !savedTmdb.has(r.id))};
+  return {page, total_pages: 4, results: shuffle(out.filter(r => !savedTmdb.has(r.id)))};
 }
 function tasteDef(type) {
   const tags = topOf(X.taste.t, 2), l = topOf(X.taste.l, 1)[0];
