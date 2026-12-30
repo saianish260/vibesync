@@ -1690,7 +1690,7 @@ function panelHTML(tab) {
       + platformsHTML();
   }
   if (tab === "saved") return savedHTML();
-  return (D.rows[tab] || []).map(([t, ids]) => { const f = ids.filter(id => !isWatched(id)); return section(t, `${f.length} titles`) + row(f); }).join("") + liveRowsHTML(tab);
+  return (D.rows[tab] || []).map(([t, ids]) => { const f = ids.filter(id => !isWatched(id)); return f.length ? section(t, `${f.length} title${f.length === 1 ? "" : "s"}`) + row(f) : ""; }).join("") + liveRowsHTML(tab);
 }
 function movePill() {
   const sel = $('.tab[aria-selected="true"]'), pill = $("#pill");
@@ -5541,11 +5541,11 @@ async function cachedRef(it) {                // the strict title match (tmdbRef
   return ref;
 }
 async function savedSeeds(type) {
-  const ready = [...favs].map(id => BY[id]).filter(it => it && (it.tmdb || TREF[it.id]));
-  if (ready.length >= 4) {
-    return shuffle(ready.map(it => it.tmdb || TREF[it.id]).filter(r => r && r.type === type)).slice(0, 4);
+  const ready = [...favs].map(id => BY[id]).filter(it => it && (it.tmdb || TREF[it.id])).map(it => it.tmdb || TREF[it.id]).filter(r => r && r.type === type);
+  if (ready.length >= 2) {
+    return shuffle(ready).slice(0, 4);
   }
-  const ids = [...favs].reverse().filter(id => BY[id]).slice(0, 12);
+  const ids = [...favs].reverse().filter(id => BY[id]).slice(0, 24);
   const refs = await Promise.all(ids.map(id => cachedRef(BY[id]).catch(() => null)));
   return shuffle(refs.filter(r => r && r.type === type)).slice(0, 4);
 }
