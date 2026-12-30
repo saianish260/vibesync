@@ -4965,7 +4965,7 @@ async function loadLive(key) {
     let pg = st.page + 1;
     if (rnd) pg = st.order ? st.order.shift() : 1 + Math.floor(Math.random() * 5);
     let j;
-    if (key === "live|foryou|1") {
+    if (key === "foryou|1") {
       j = await loadTeluguOttRow();
     } else {
       j = (key.startsWith("taste|") && await loadSavedTaste(key, st)) || await tget(def.path, Object.assign({page: pg}, def.params));
@@ -4980,7 +4980,7 @@ async function loadLive(key) {
     const seen = new Set(st.ids);
     const fresh = (j.results || []).map(r => fromTmdb(r, def.type)).filter(it => it && !favs.has(it.id) && !isWatched(it.id) && !seen.has(it.id) && (seen.add(it.id), true));
     // rows filtered to "streaming in India" vouch for their titles; trending lists also carry upcoming films
-    if ((def.params && def.params.with_watch_monetization_types) || key === "live|foryou|1") fresh.forEach(it => { if (it.tmdb) it.streams = true; });
+    if ((def.params && def.params.with_watch_monetization_types) || key === "foryou|1") fresh.forEach(it => { if (it.tmdb) it.streams = true; });
     fresh.forEach(it => st.ids.push(it.id));
     const el = document.querySelector(`[data-live="${CSS.escape(key)}"]`);
     if (el) {
