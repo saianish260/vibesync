@@ -4681,11 +4681,12 @@ const T = {key: "", base: "https://api.themoviedb.org/3", cache: new Map(), prov
 const STREAM = {watch_region: "IN", with_watch_monetization_types: "flatrate|free|ads", sort_by: "popularity.desc"};
 const LIVE = {
   foryou: [["Trending this week", "/trending/all/week", {}],
-           ["Telugu movies streaming now", "/discover/movie", Object.assign({with_original_language: "te"}, STREAM)],
+           ["Latest Telugu movies on OTT", "/discover/movie", {with_original_language: "te", watch_region: "IN", with_watch_monetization_types: "flatrate|free|ads", sort_by: "primary_release_date.desc", "primary_release_date.lte": new Date().toISOString().slice(0, 10)}],
+           ["Upcoming Telugu movies to OTT", "/discover/movie", {with_original_language: "te", region: "IN", sort_by: "primary_release_date.desc", "primary_release_date.gte": new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), "primary_release_date.lte": new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10)}],
            ["Popular anime right now", "/discover/tv", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}]],
   anime: [["More anime series", "/discover/tv", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}],
           ["More anime movies", "/discover/movie", {with_genres: "16", with_original_language: "ja", sort_by: "popularity.desc"}]],
-  movie: [["More Telugu movies", "/discover/movie", Object.assign({with_original_language: "te"}, STREAM)],
+  movie: [["More Telugu movies", "/discover/movie", {with_original_language: "te", watch_region: "IN", with_watch_monetization_types: "flatrate|free|ads", sort_by: "primary_release_date.desc", "primary_release_date.lte": new Date().toISOString().slice(0, 10)}],
           ["Tamil movies", "/discover/movie", Object.assign({with_original_language: "ta"}, STREAM)],
           ["Hindi movies", "/discover/movie", Object.assign({with_original_language: "hi"}, STREAM)],
           ["Malayalam movies", "/discover/movie", Object.assign({with_original_language: "ml"}, STREAM)],
