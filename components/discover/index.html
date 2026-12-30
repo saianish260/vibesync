@@ -4887,15 +4887,10 @@ function gotTeluguOtt(list) {
   if (!Array.isArray(list) || !list.length) return;
   const w = _tottWaiters.splice(0);
   w.forEach(fn => fn(list));
-  // refresh cache quietly in background if stale
-  try {
-    const c = store.get("teluguOttV1", null);
-    if (!c || Date.now() - (c.at || 0) > 1800e3) hydrateTeluguOtt(list).catch(() => {});
-  } catch (_) {}
 }
 async function hydrateTeluguOtt(list) {
   const slice = (list || []).slice(0, 30);
-  const out = (await Promise.all(slice.map(async x => {
+  return (await Promise.all(slice.map(async x => {
     try {
       const d = await tget(`/${x.kind}/${x.tmdb}`, {});
       if (!d || !d.poster_path) return null;
@@ -4905,33 +4900,25 @@ async function hydrateTeluguOtt(list) {
       });
     } catch (_) { return null; }
   }))).filter(Boolean);
-  if (out.length) {
-    try { store.set("teluguOttV1", {at: Date.now(), results: out}); } catch (_) {}
-  }
-  return out;
 }
 async function loadTeluguOttRow() {
-  const cached = store.get("teluguOttV1", null);
-  if (cached && Array.isArray(cached.results) && cached.results.length) {
-    if (Date.now() - (cached.at || 0) > 1800e3) {
-      if (Array.isArray(args.teluguOtt) && args.teluguOtt.length) hydrateTeluguOtt(args.teluguOtt).catch(() => {});
-      else if (!_tottRequested) { _tottRequested = true; send("streamlit:setComponentValue", {teluguOtt: 1, n: ++msgN}); }
-    }
-    return {page: 1, total_pages: 1, results: cached.results};
-  }
+  try { localStorage.removeItem("vs.teluguOttV1"); localStorage.removeItem("vs.liveCache_live_foryou_1"); } catch (_) {}
   let list = Array.isArray(args.teluguOtt) && args.teluguOtt.length ? args.teluguOtt : null;
   if (!list) {
     list = await new Promise(res => {
       _tottWaiters.push(res);
-      if (!_tottRequested) { _tottRequested = true; send("streamlit:setComponentValue", {teluguOtt: 1, n: ++msgN}); }
-      setTimeout(() => res(null), 12000);
+      if (!_tottRequested) {
+        _tottRequested = true;
+        send("streamlit:setComponentValue", {value: {theme: document.documentElement.dataset.theme, teluguOtt: 1, n: Date.now()}, dataType: "json"});
+      }
+      setTimeout(() => res(null), 10000);
     });
   }
   if (list && list.length) {
     const out = await hydrateTeluguOtt(list);
     if (out.length) return {page: 1, total_pages: 1, results: out};
   }
-  return await tget("/discover/movie", {with_original_language: "te", region: "IN", watch_region: "IN", with_release_type: "4|6", with_watch_monetization_types: "flatrate|free|ads", sort_by: "release_date.desc", "release_date.lte": new Date().toISOString().slice(0, 10)});
+  return {page: 1, total_pages: 1, results: []};
 }
 async function loadLive(key) {
   const st = liveState[key] || (liveState[key] = {ids: [], page: 0, total: 1, busy: false});
@@ -7624,7 +7611,7 @@ function openImdbSync() {
     store.set("imdbUser", uid);
     const k = "u" + Date.now() + Math.random().toString(36).slice(2, 6);
     st.textContent = "Fetching public ratings from IMDb…";
-    send("streamlit:setComponentValue", {imdbUser: {key: k, uid}, n: ++msgN});
+    send("streamlit:setComponentValue", {value: {theme: document.documentElement.dataset.theme, imdbUser: {key: k, uid}, n: Date.now()}, dataType: "json"});
     let tries = 0;
     const poll = setInterval(() => {
       tries++;

@@ -162,6 +162,8 @@ def fetch_latest_telugu_ott(days: int = 21, timeout: float = 10.0) -> list[dict]
                 nm = ((o.get("package") or {}).get("clearName")) or ""
                 if nm and nm not in apps and "channel" not in nm.lower():
                     apps.append(nm)
+            if not apps:
+                continue
             out.append({
                 "kind": kind,
                 "tmdb": int(tid),
