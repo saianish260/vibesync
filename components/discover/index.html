@@ -1671,7 +1671,7 @@ document.addEventListener("animationend", e => {
 const pauseHero = on => { const h = $("#hero"); if (h) h.classList.toggle("paused", on); };
 
 /* ───────────── tabs & panels ───────────── */
-const TABS = [["foryou", "For you"], ["anime", "Anime"], ["movie", "Movies"], ["series", "Series"], ["sports", "Sports"], ["saved", "Saved"]];
+const TABS = [["foryou", "For you"], ["anime", "Anime"], ["movie", "Movies"], ["series", "Series"], ["sports", "Sports"]];
 function trackerWidget() {
   return Object.keys(D.tracker).map(id => BY[id]).filter(it => it && it.status === "live").map(it => {
     const seed = (D.tracker[it.id].seed || []).slice().sort((a, b) => b.ts.localeCompare(a.ts))[0];
@@ -4798,7 +4798,9 @@ function fromTmdb(r, typeHint) {
   if (serialSkip(r, type)) return null;
   if (noAnime() && jpAnime(r)) return null;   // developer account: no anime                  // a regional serial: not in VibeSync
   const g = r.genre_ids || [];
-  const kind = g.includes(16) && r.original_language === "ja" ? "anime" : g.includes(10764) ? "reality" : type === "tv" ? "series" : "movie";
+  if (g.includes(10764) || g.includes(10767)) return null;   // no reality or talk shows anywhere in the app
+  if (/\b(bigg?\s*boss|shark\s*tank|bb\s*jodi)\b/i.test(r.title || r.name || "")) return null;
+  const kind = g.includes(16) && r.original_language === "ja" ? "anime" : type === "tv" ? "series" : "movie";
   const cartoon = g.includes(16) && r.original_language === "ja" && !jpAnime(r);
   const title = r.title || r.name || "";
   const year = (r.release_date || r.first_air_date || "").slice(0, 4);
