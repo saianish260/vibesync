@@ -7999,6 +7999,7 @@ const TG = {stats: store.get("tuneStats", {played: 0, won: 0, streak: 0, best: 0
 const tgCleanTrack = s => String(s || "").replace(/\s*\((?:From|Original Motion Picture)[^)]*\)\s*/ig, " ").replace(/\s*\[[^\]]*(?:Telugu|Hindi|Tamil|Malayalam|Kannada)[^\]]*\]\s*/ig, " ").replace(/\s+/g, " ").trim();
 const tgJunkRe = /\b(tribute|karaoke|lofi|lo-fi|slowed|reverb|ringtone|cover|8d|mashup|bgm version|teaser)\b/i;
 const tgSqz = s => s.replace(/(.)\1+/g, "$1");
+const tgWords = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const tgErrHTML = `<div class="empty">Couldn't load a song right now. Try again or switch language.<div style="margin-top:12px"><button class="btn tint" type="button" data-tgnew>🔀 Try another song</button></div></div>`;
 function tgResetScore() {
   TG.stats = {played: 0, won: 0, streak: 0, best: 0, pts: 0};
@@ -8012,13 +8013,12 @@ function tgStopAudio() {
   const d = $("#tgdisc"); if (d) d.classList.remove("play");
   const b = $("#tgplay"); if (b) b.textContent = TG.cur && TG.cur.done ? "▶ Play clip" : "▶ Play tune";
 }
-function tgWordMatch(hayNorm, titleNorm) {
-  if (!titleNorm || !hayNorm) return false;
-  const hS = tgSqz(hayNorm), tS = tgSqz(titleNorm);
-  if (tS.length < 4) return new RegExp(`(^|\\s)${tS}(\\s|$)`).test(hS);
-  const first = tS.split(/\s+/)[0];
-  if (first.length >= 4 && !new RegExp(`(^|\\s)${first}(\\s|$)`).test(hS)) return false;
-  return hS.includes(tS.slice(0, Math.min(8, tS.length)));
+function tgWordMatch(hayRaw, titleRaw) {
+  const hN = norm(hayRaw), tN = norm(titleRaw);
+  if (!hN || !tN) return false;
+  if (tN.length <= 3) return new RegExp(`(^|\\s)${tgWords(titleRaw)}(\\s|$)`).test(tgWords(hayRaw));
+  if (hN.includes(tN)) return true;
+  return tgSqz(hN).includes(tgSqz(tN));
 }
 async function tgFindSongs(title, langCode, origLang) {
   const clean = String(title || "").replace(/[:\-–].*$/, "").trim();
@@ -8034,12 +8034,12 @@ async function tgFindSongs(title, langCode, origLang) {
   const items = (r.results || []).filter(x => x.previewUrl && x.trackName && !tgJunkRe.test(x.trackName));
   const normT = norm(clean);
   const matched = items.filter(x => {
-    const hay = norm((x.collectionName || "") + " " + (x.trackName || ""));
-    if (!tgWordMatch(hay, normT)) return false;
-    if (isDub) return new RegExp(lLabel, "i").test((x.collectionName || "") + " " + (x.trackName || ""));
+    const hay = (x.collectionName || "") + " " + (x.trackName || "");
+    if (!tgWordMatch(hay, clean)) return false;
+    if (isDub) return new RegExp(lLabel, "i").test(hay);
     return true;
   });
-  const pool = matched.length ? matched : (isDub ? [] : items.filter(x => tgWordMatch(norm(x.collectionName || ""), normT)));
+  const pool = matched.length ? matched : (isDub ? [] : items.filter(x => tgWordMatch(x.collectionName || "", clean)));
   const nonTitle = pool.filter(x => tgSqz(norm(tgCleanTrack(x.trackName))) !== tgSqz(normT));
   const pickPool = nonTitle.length ? nonTitle : pool;
   const out = pickPool.map(x => ({url: x.previewUrl, track: x.trackName, key: norm(tgCleanTrack(x.trackName)) || norm(x.trackName), artist: x.artistName || x.collectionName || ""}));
@@ -8076,15 +8076,18 @@ function tgFinishRoundObj(det, cr, songs, pickedLang) {
 async function tgPickRound() {
   const mine = pzLangs();
   const pickedLang = mine.length ? mine[Math.floor(Math.random() * mine.length)] : "";
+  const pickedName = pickedLang ? ((PZ_LANGS.find(([k]) => k === pickedLang) || [, ""])[1] || "").toLowerCase() : "";
   const primary = [], dubs = [];
   await Promise.all([
     pickedLang ? tget("/discover/movie", {with_original_language: pickedLang, sort_by: "vote_count.desc", "vote_count.gte": pickedLang === "en" ? 2000 : 40, include_adult: "false", page: 1 + Math.floor(Math.random() * 5)}).then(j => (j.results || []).forEach(r => primary.push(r))).catch(() => {}) : Promise.resolve(),
     tget("/discover/movie", Object.assign({page: 1 + Math.floor(Math.random() * 5), "vote_count.gte": 250}, STREAM)).then(j => (j.results || []).forEach(r => (pickedLang && r.original_language !== pickedLang ? dubs : primary).push(r))).catch(() => {}),
   ]);
   D.items.filter(it => it.kind === "movie" && it.tmdb).forEach(it => {
-    const r = {id: it.tmdb.id, title: it.title, original_language: it.lang || "", poster_path: it.poster, release_date: String(it.year || "")};
-    if (!pickedLang || r.original_language === pickedLang) primary.push(r);
-    else if (["hi", "ta", "kn", "ml", "te", "en"].includes(r.original_language)) dubs.push(r);
+    const lRaw = String(it.lang || "").toLowerCase();
+    const lCode = lRaw.length === 2 ? lRaw : (PZ_LANGS.find(([, nm]) => nm.toLowerCase() === lRaw) || [lRaw])[0];
+    const r = {id: it.tmdb.id, title: it.title, original_language: lCode, poster_path: it.poster, release_date: String(it.year || "")};
+    if (!pickedLang || lCode === pickedLang || (pickedName && lRaw === pickedName)) primary.push(r);
+    else if (["hi", "ta", "kn", "ml", "te", "en"].includes(lCode)) dubs.push(r);
   });
   const seen = new Set();
   const cleanList = list => shuffle(list).filter(r => r && r.id && r.title && !(noAnime() && jpAnime(r)) && !seen.has(r.id) && seen.add(r.id));
@@ -8096,7 +8099,7 @@ async function tgPickRound() {
   }
   const nonRecent = mixed.filter(r => r.id !== TG.lastId && !TG.recent.includes(r.id));
   const pool = nonRecent.length >= 6 ? nonRecent : mixed.filter(r => r.id !== TG.lastId);
-  for (let i = 0; i < Math.min(pool.length, 16); i += 2) {
+  for (let i = 0; i < Math.min(pool.length, 24); i += 2) {
     const batch = pool.slice(i, i + 2);
     const hits = await Promise.all(batch.map(async r => {
       try {
