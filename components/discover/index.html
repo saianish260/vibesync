@@ -7985,12 +7985,12 @@ function pzShare() {
 }
 
 /* ═════════════ Tune Guess: guess the title from a random song/tune ═════════════ */
-const TG = {stats: store.get("tuneStats", {played: 0, won: 0, streak: 0, best: 0, pts: 0}), cur: null, audio: null, playing: false, seq: 0};
+const TG = {stats: store.get("tuneStats", {played: 0, won: 0, streak: 0, best: 0, pts: 0}), cur: null, recent: [], audio: null, playing: false, seq: 0};
 function tgStopAudio() {
   if (TG.audio) { try { TG.audio.pause(); TG.audio.src = ""; } catch (_) {} TG.audio = null; }
   TG.playing = false;
   const d = $("#tgdisc"); if (d) d.classList.remove("play");
-  const b = $("#tgplay"); if (b) b.textContent = "▶ Play tune";
+  const b = $("#tgplay"); if (b) b.textContent = TG.cur && TG.cur.done ? "▶ Play clip" : "▶ Play tune";
 }
 async function tgFindSongs(title, langCode, origLang) {
   const clean = String(title || "").replace(/[:\-–].*$/, "").trim();
@@ -8019,22 +8019,24 @@ async function tgPickRound() {
   // 1) Original language popular movies
   if (pickedLang) {
     try {
-      const p1 = 1 + Math.floor(Math.random() * 4);
+      const p1 = 1 + Math.floor(Math.random() * 6);
       const j1 = await tget("/discover/movie", {with_original_language: pickedLang, sort_by: "vote_count.desc", "vote_count.gte": pickedLang === "en" ? 2000 : 40, include_adult: "false", page: p1});
       (j1.results || []).forEach(r => cands.push(r));
     } catch (_) {}
   }
   // 2) Popular pan-India & global hits streaming in India (captures dubbed titles too!)
   try {
-    const p2 = 1 + Math.floor(Math.random() * 6);
+    const p2 = 1 + Math.floor(Math.random() * 8);
     const j2 = await tget("/discover/movie", Object.assign({page: p2, "vote_count.gte": 250}, STREAM));
     (j2.results || []).forEach(r => cands.push(r));
   } catch (_) {}
   // 3) Curated library movie hits
   D.items.filter(it => it.kind === "movie" && it.tmdb).forEach(it => cands.push({id: it.tmdb.id, title: it.title, original_language: it.lang || "", poster_path: it.poster, release_date: String(it.year || "")}));
   const seen = new Set();
-  const pool = shuffle(cands).filter(r => r && r.id && r.title && !(noAnime() && jpAnime(r)) && !seen.has(r.id) && seen.add(r.id));
-  for (const r of pool.slice(0, 18)) {
+  const fresh = shuffle(cands).filter(r => r && r.id && r.title && !(noAnime() && jpAnime(r)) && !seen.has(r.id) && seen.add(r.id));
+  const nonRecent = fresh.filter(r => !TG.recent.includes(r.id));
+  const pool = nonRecent.length >= 6 ? nonRecent : fresh.filter(r => !TG.cur || r.id !== TG.cur.id);
+  for (const r of pool.slice(0, 20)) {
     try {
       const songs = await tgFindSongs(r.title, pickedLang, r.original_language);
       if (!songs.length) continue;
@@ -8042,6 +8044,8 @@ async function tgPickRound() {
       if (!det || !det.poster_path) continue;
       const rt = det.runtime ? (det.runtime >= 60 ? `${Math.floor(det.runtime / 60)}h ${det.runtime % 60}m` : `${det.runtime}m`) : "";
       const sIdx = Math.floor(Math.random() * songs.length);
+      TG.recent.push(det.id);
+      if (TG.recent.length > 15) TG.recent = TG.recent.slice(-15);
       return {
         id: det.id, title: det.title || r.title, orig: det.original_title || "",
         year: String(det.release_date || "").slice(0, 4), lang: det.original_language || pickedLang || "",
@@ -8055,15 +8059,32 @@ async function tgPickRound() {
   throw new Error("no tune");
 }
 async function openTuneGame(seq) {
+  tgStopAudio();
   openXP(xpTop("Puzzle Hub", "Listen to the tune and guess the title (includes dubbed hits)") + pzModesHTML() + `<div id="pz"><div class="empty">Picking a random song & title…</div></div>`, "puzzle");
   try {
     TG.cur = TG.cur && !TG.cur.done ? TG.cur : await tgPickRound();
   } catch (e) {
-    if (seq === PZ.seq && $("#pz")) $("#pz").innerHTML = `<div class="empty">Couldn't load a song right now. Try switching language or tapping New title.</div>`;
+    if (seq === PZ.seq && $("#pz")) $("#pz").innerHTML = `<div class="empty">Couldn't load a song right now. Try switching language or tapping Another song.</div>`;
     return;
   }
   if (seq !== PZ.seq || !$("#pz")) return;
   tgRender();
+}
+async function tgNewRound(autoPlay) {
+  tgStopAudio();
+  TG.cur = null;
+  const seq = ++PZ.seq;
+  if (!$("#pz")) { openPuzzle(); return; }
+  $("#pz").innerHTML = `<div class="empty">Picking a random song from another title…</div>`;
+  try {
+    TG.cur = await tgPickRound();
+  } catch (e) {
+    if (seq === PZ.seq && $("#pz")) $("#pz").innerHTML = `<div class="empty">Couldn't load a song right now. Try switching language or tapping Another song.</div>`;
+    return;
+  }
+  if (seq !== PZ.seq || !$("#pz")) return;
+  tgRender();
+  if (autoPlay) tgTogglePlay();
 }
 function tgRender() {
   const box = $("#pz"), a = TG.cur; if (!box || !a) return;
@@ -8075,6 +8096,7 @@ function tgRender() {
   const tries = Array.from({length: PZ_TRIES}, (_, i) => { const g = a.g[i];
     return `<span class="pz-t ${g ? g.ok ? "ok" : "no" : ""}"></span>`; }).join("");
   const song = a.songs[a.sIdx] || a.songs[0];
+  const trackLabel = String(song.track || "").replace(/\s*\(From\s+["“].*?["”]\)\s*/i, "").trim() || song.track;
   const pts = Math.max(250, 1000 - wrong * 150);
   const past = a.g.length ? `<div class="pz-g">${a.g.map(g => `<span class="${g.ok ? "ok" : "no"}">${g.ok ? "✓" : "✕"} ${esc(g.t)}</span>`).join("")}</div>` : "";
   const player = `<div class="tg-card">
@@ -8082,10 +8104,11 @@ function tgRender() {
     <div class="tg-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="tg-prog" id="tgprog"><i id="tgbar"></i></div>
     <div class="tg-ctrl">
-      <button class="btn tint" type="button" id="tgplay">${TG.playing ? "⏸ Pause" : "▶ Play tune"}</button>
-      ${a.songs.length > 1 ? `<button class="btn soft" type="button" data-tgnextsong>🔀 Another song (${a.sIdx + 1}/${a.songs.length})</button>` : ""}
+      ${a.done
+        ? `<button class="btn tint" type="button" data-tgnew>🎵 Next movie & song</button><button class="btn soft" type="button" id="tgplay">${TG.playing ? "⏸ Pause" : "▶ Play clip"}</button>`
+        : `<button class="btn tint" type="button" id="tgplay">${TG.playing ? "⏸ Pause" : "▶ Play tune"}</button><button class="btn soft" type="button" data-tgnew>🔀 Another song</button>`}
     </div>
-    <small style="color:var(--muted)">${a.done ? `🎵 ${esc(song.track)} · ${esc(song.artist)}` : "30s mystery track · guess the title below"}</small>
+    <small style="color:var(--muted)">${a.done ? `Round over · ${esc(trackLabel)}` : "30s mystery track · guess the title below"}</small>
   </div>`;
   const reveal = a.done ? `<div class="tg-reveal">
     <img src="https://image.tmdb.org/t/p/w185${a.poster}" alt="">
@@ -8094,8 +8117,7 @@ function tgRender() {
     <div class="acts" style="margin-bottom:14px"><button class="btn tint" data-tgopen>Open the movie</button><button class="btn soft" data-tgnew>🎵 Next random title</button></div>`
     : `<div class="pz-in"><div class="sfield">${ICON.search}<input id="tgq" type="search" placeholder="Guess the movie title…" autocomplete="off" enterkeyhint="search" aria-label="Your guess"></div>
        <div id="tgsug" class="pz-sug" role="listbox"></div>
-       <button class="btn soft pz-skip" data-tgskip>💡 Skip · unlock clue (${pts - 150} pts)</button>
-       <button class="pz-reset" data-tgnew>↺ Skip to a new title & song</button></div>`;
+       <button class="btn soft pz-skip" data-tgskip>💡 Skip · unlock clue (${pts - 150} pts)</button></div>`;
   box.innerHTML = `<div class="pz-wrap">${player}<div class="pz-side"><div class="pz-tries">${tries}</div>${past}${reveal}<div class="pz-clues">${clues}</div></div></div>`;
   const pb = $("#tgplay");
   if (pb) pb.addEventListener("click", tgTogglePlay);
@@ -8109,12 +8131,13 @@ function tgRender() {
 function tgTogglePlay() {
   const a = TG.cur; if (!a) return;
   const song = a.songs[a.sIdx] || a.songs[0]; if (!song) return;
+  const playTxt = a.done ? "▶ Play clip" : "▶ Play tune";
   if (TG.audio && TG.audio.src === song.url) {
     if (TG.audio.paused) { TG.audio.play().catch(() => {}); TG.playing = true; }
     else { TG.audio.pause(); TG.playing = false; }
     const d = $("#tgdisc"), b = $("#tgplay");
     if (d) d.classList.toggle("play", TG.playing);
-    if (b) b.textContent = TG.playing ? "⏸ Pause" : "▶ Play tune";
+    if (b) b.textContent = TG.playing ? "⏸ Pause" : playTxt;
     return;
   }
   tgStopAudio();
@@ -8128,14 +8151,14 @@ function tgTogglePlay() {
     TG.playing = false;
     const d = $("#tgdisc"), b = $("#tgplay");
     if (d) d.classList.remove("play");
-    if (b) b.textContent = "▶ Replay tune";
+    if (b) b.textContent = a.done ? "▶ Replay clip" : "▶ Replay tune";
   });
   au.play().then(() => {
     TG.playing = true;
     const d = $("#tgdisc"), b = $("#tgplay");
     if (d) d.classList.add("play");
     if (b) b.textContent = "⏸ Pause";
-  }).catch(() => toast("Tap Play again to start audio"));
+  }).catch(() => toast("Tap Play to start audio"));
 }
 function tgGuess(g) {
   const a = TG.cur; if (!a || a.done) return;
@@ -8143,6 +8166,7 @@ function tgGuess(g) {
   a.g.push({t: g ? g.t : "Skipped", ok});
   if (ok || a.g.length >= PZ_TRIES) {
     a.done = true; a.won = ok;
+    tgStopAudio();
     const wrong = a.g.filter(x => !x.ok).length;
     TG.stats.played++;
     if (ok) {
@@ -8183,7 +8207,7 @@ document.addEventListener("input", e => {
   else if (e.target.id === "tgq") tgSuggest(e.target.value);
 });
 document.addEventListener("click", e => {
-  const t = e.target.closest && e.target.closest("[data-pzmode],[data-pzg],[data-pzskip],[data-pzshare],[data-pzopen],[data-pzreset],[data-pzl],[data-pzlopen],[data-tgg],[data-tgskip],[data-tgnew],[data-tgnextsong],[data-tgopen],[data-passport],[data-pvc],[data-pvsug]"); if (!t) return;
+  const t = e.target.closest && e.target.closest("[data-pzmode],[data-pzg],[data-pzskip],[data-pzshare],[data-pzopen],[data-pzreset],[data-pzl],[data-pzlopen],[data-tgg],[data-tgskip],[data-tgnew],[data-tgopen],[data-passport],[data-pvc],[data-pvsug]"); if (!t) return;
   if (t.dataset.pzmode) { PZ.mode = t.dataset.pzmode; store.set("puzzleMode", PZ.mode); openPuzzle(); }
   else if (t.dataset.pzg) pzGuess({id: +t.dataset.pzg, t: t.dataset.pzt, y: t.dataset.pzy});
   else if (t.hasAttribute("data-pzskip")) pzGuess(null);
@@ -8194,8 +8218,7 @@ document.addEventListener("click", e => {
   else if (t.hasAttribute("data-pzopen")) { const it = fromTmdb(Object.assign({media_type: "movie"}, PZ.ans.raw), "movie"); if (it) { BY[it.id] = BY[it.id] || it; openSheet(it.id); } }
   else if (t.dataset.tgg) tgGuess({id: +t.dataset.tgg, t: t.dataset.tgt, y: t.dataset.tgy});
   else if (t.hasAttribute("data-tgskip")) tgGuess(null);
-  else if (t.hasAttribute("data-tgnew")) { tgStopAudio(); TG.cur = null; openPuzzle(); }
-  else if (t.hasAttribute("data-tgnextsong")) { if (TG.cur && TG.cur.songs.length > 1) { tgStopAudio(); TG.cur.sIdx = (TG.cur.sIdx + 1) % TG.cur.songs.length; tgRender(); tgTogglePlay(); } }
+  else if (t.hasAttribute("data-tgnew")) tgNewRound(true);
   else if (t.hasAttribute("data-tgopen")) { tgStopAudio(); const it = TG.cur && fromTmdb(Object.assign({media_type: "movie"}, TG.cur.raw), "movie"); if (it) { BY[it.id] = BY[it.id] || it; openSheet(it.id); } }
   else if (t.hasAttribute("data-passport")) openPassport();
   else if (t.dataset.pvc) pvPick(t.dataset.pvc);
