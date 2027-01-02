@@ -617,7 +617,7 @@ img{display:block}
 .mixer.on{opacity:1;pointer-events:auto;transform:none}
 .mixer::before{content:"";position:absolute;inset:0 0 auto 0;height:300px;pointer-events:none;
   background:radial-gradient(80% 100% at 30% 0%,rgba(192,132,252,.28),transparent 70%),radial-gradient(60% 80% at 90% 0%,rgba(255,122,107,.22),transparent 70%)}
-.mx-in{position:relative;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px 150px;max-width:1000px;width:100%;margin:0 auto}
+.mx-in{position:relative;flex:1;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px 150px;max-width:1000px;width:100%;margin:0 auto}
 .mx-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
 .mx-h{margin:4px 0 6px;font-weight:900;font-variation-settings:"wdth" 125;font-size:clamp(34px,10vw,52px);line-height:.92;letter-spacing:-.04em}
 .mx-p{margin:0;color:var(--muted);font-size:15px;line-height:1.45}
@@ -1044,7 +1044,7 @@ html.sheeting #app *, html.sheeting #bnav, html.sheeting .bnav{backdrop-filter:n
 .pz-modes{display:flex;gap:8px;padding:4px;border-radius:999px;background:#000;border:1px solid var(--line);margin-bottom:14px}
 .pz-mode{flex:1;padding:9px 14px;border-radius:999px;font-weight:700;font-size:14px;color:var(--muted);background:none;transition:background .2s,color .2s}
 .pz-mode[aria-selected="true"]{background:var(--text);color:#000}
-.pz-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:-4px 0 14px}
+.pz-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0}
 .pz-score{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:#000;border:1px solid var(--line);font-size:13px;font-weight:700}
 .pz-score b{color:var(--tint)}
 .pz-wrap{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:22px;align-items:start}
@@ -1147,10 +1147,10 @@ html.sheeting #app *, html.sheeting #bnav, html.sheeting .bnav{backdrop-filter:n
 .sd-film img,.sd-film>span{width:58px;height:87px;border-radius:10px;object-fit:cover;box-shadow:0 8px 22px rgba(0,0,0,.6);display:grid;place-items:center;background:var(--s2)}
 .sd-list{margin:0 0 16px;padding-left:20px;line-height:1.6;color:var(--muted)}.sd-list b{color:var(--text)}
 .pz-reset{display:block;margin:0 auto 14px;padding:6px 10px;background:none;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
-.pz-lang{margin:0}
+#pzl{width:100%;min-width:0;max-width:100%;margin:-4px 0 14px}
 .pz-lbtn{padding:8px 14px;border-radius:999px;background:#000;border:1px solid var(--line);color:var(--text);font-size:14px}
 .pz-lbtn b{font-weight:700}.pz-lbtn span{opacity:.6;margin-left:2px}
-.pz-lchips{margin-top:10px}
+.pz-lchips{margin:10px -18px 0;padding:2px 18px 6px;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x}
 
 /* studio page: year filter and the fast-scroll rail */
 .stv-yr{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin:4px 0 8px;color:var(--muted);font-size:14px}
@@ -7835,12 +7835,11 @@ function pzClueVal(ans, label) {
   return "—";
 }
 function pzModesHTML() {
-  const pts = (PZ.data.pts || 0) + (TG.stats.pts || 0);
   return `<div class="pz-modes" role="tablist" aria-label="Puzzle games">
     <button class="pz-mode" type="button" data-pzmode="poster" role="tab" aria-selected="${PZ.mode === "poster"}">🖼️ Poster</button>
     <button class="pz-mode" type="button" data-pzmode="tune" role="tab" aria-selected="${PZ.mode === "tune"}">🎵 Tune Guess</button>
   </div>
-  <div class="pz-bar"><div id="pzl">${pzLangsHTML()}</div><span class="pz-score">⭐ <b>${pts.toLocaleString("en-IN")}</b> pts · 🔥 ${PZ.mode === "tune" ? TG.stats.streak : PZ.data.streak}</span></div>`;
+  <div id="pzl">${pzLangsHTML()}</div>`;
 }
 async function openPuzzle() {
   tgStopAudio();
@@ -7949,9 +7948,13 @@ function pzSuggest(q) {
 }
 function pzLangsHTML() {
   const mine = pzLangs(), label = mine.length ? mine.map(l => PZ_LANGS.find(([k]) => k === l)[1]).join(", ") : "Any";
-  return `<div class="pz-lang"><button class="pz-lbtn" data-pzlopen aria-expanded="${!!PZ.lopen}">🌐 Languages: <b>${esc(label)}</b> <span aria-hidden="true">${PZ.lopen ? "▴" : "▾"}</span></button>
+  const pts = (PZ.data.pts || 0) + (TG.stats.pts || 0);
+  return `<div class="pz-bar">
+      <button class="pz-lbtn" data-pzlopen aria-expanded="${!!PZ.lopen}">🌐 Languages: <b>${esc(label)}</b> <span aria-hidden="true">${PZ.lopen ? "▴" : "▾"}</span></button>
+      <span class="pz-score">⭐ <b>${pts.toLocaleString("en-IN")}</b> pts · 🔥 ${PZ.mode === "tune" ? TG.stats.streak : PZ.data.streak}</span>
+    </div>
     ${PZ.lopen ? `<div class="chips pz-lchips"><button class="chip" data-pzl="" aria-pressed="${!mine.length}">Any</button>${PZ_LANGS.map(([k, nm]) =>
-      `<button class="chip" data-pzl="${k}" aria-pressed="${mine.includes(k)}">${nm}</button>`).join("")}</div>` : ""}</div>`;
+      `<button class="chip" data-pzl="${k}" aria-pressed="${mine.includes(k)}">${nm}</button>`).join("")}</div>` : ""}`;
 }
 function pzSetLang(k) {
   let mine = pzLangs();
