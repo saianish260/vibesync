@@ -2816,7 +2816,10 @@ function cimScan() {
 // any new cards on screen (rows, search, studios, pages): look them up shortly after they appear
 (() => {
   let t = 0;
-  new MutationObserver(() => { clearTimeout(t); t = setTimeout(cimScan, 700); }).observe(document.body, {childList: true, subtree: true});
+  new MutationObserver(() => {
+    if (document.hidden) return;
+    clearTimeout(t); t = setTimeout(cimScan, 900);
+  }).observe(document.body, {childList: true, subtree: true});
 })();
 async function imdbApply(items) {
   if (!imdbOn() || !items.length) return items;
@@ -8663,7 +8666,7 @@ function boot(data) {
   OMDB.key = (args.omdbKey || "").trim();
   applyTheme("cinema", false);                   // the four fixed looks are gone; title themes replace them
   render(); fillLive(document); fitHeight();
-  applyTitle(TT.cur, true);
+  applyTitle(TT.cur, false);
   if (T.key) ensureProviders();
   setTimeout(() => { syncWidgetWatched(); checkReminders(); pushWidget(); openFromApp(); }, 1200);
   setAuthConfig(args.firebase); authBoot();

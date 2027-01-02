@@ -24,7 +24,7 @@ html,body,.stApp,[data-testid="stAppViewContainer"]{background:var(--bg)!importa
   font-family:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
 .stApp *{font-family:inherit}
 .stApp p,.stApp label,.stApp span,.stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp h5{color:var(--text)}
-[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"],#MainMenu,footer{display:none!important;height:0!important}
+[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"],[data-testid="stStatusWidget"],[data-testid="stConnectionStatus"],#MainMenu,footer{display:none!important;height:0!important}
 .block-container,[data-testid="stMainBlockContainer"]{padding:.75rem 1rem 2rem!important;max-width:1080px}
 .stApp::before{display:none!important}
 [data-testid="stVerticalBlock"]{gap:.6rem}
