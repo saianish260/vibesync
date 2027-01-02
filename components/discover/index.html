@@ -1047,6 +1047,8 @@ html.sheeting #app *, html.sheeting #bnav, html.sheeting .bnav{backdrop-filter:n
 .pz-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0}
 .pz-score{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:#000;border:1px solid var(--line);font-size:13px;font-weight:700}
 .pz-score b{color:var(--tint)}
+.pz-sreset{margin-left:4px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--text);font-size:11.5px;font-weight:700}
+.pz-sreset:active{transform:scale(.94)}
 .pz-wrap{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:22px;align-items:start}
 @media (max-width:640px){.pz-wrap{grid-template-columns:1fr}.pz-pic{max-width:260px;margin:0 auto}}
 .pz-pic{position:relative;overflow:hidden;border-radius:18px;border:1px solid var(--line)}
@@ -7926,7 +7928,7 @@ function pzGuess(g) {
   } else toast(g ? "Not this one — here's a clue" : "Here's a clue");
   Object.keys(PZ.data.days).map(Number).sort((x, y) => x - y).slice(0, -60).forEach(k => delete PZ.data.days[k]);
   pzSave(); pzRender();
-  const sc = $(".pz-score"); if (sc) sc.innerHTML = `⭐ <b>${((PZ.data.pts || 0) + (TG.stats.pts || 0)).toLocaleString("en-IN")}</b> pts · 🔥 ${PZ.data.streak}`;
+  const sc = $(".pz-score"); if (sc) sc.innerHTML = pzScoreHTML();
 }
 let pzT = null, pzSeq = 0;
 function pzSuggest(q) {
@@ -7946,12 +7948,17 @@ function pzSuggest(q) {
       : `<div class="pz-none">No movie found for “${esc(q.trim())}”</div>`;
   }, 220);
 }
+function pzScoreHTML() {
+  const isTune = PZ.mode === "tune";
+  const pts = isTune ? (TG.stats.pts || 0) : (PZ.data.pts || 0);
+  const streak = isTune ? TG.stats.streak : PZ.data.streak;
+  return `⭐ <b>${pts.toLocaleString("en-IN")}</b> pts · 🔥 ${streak}${isTune ? ` <button class="pz-sreset" type="button" data-tgresetscore title="Reset score" aria-label="Reset Tune Guess score">↺ Reset</button>` : ""}`;
+}
 function pzLangsHTML() {
   const mine = pzLangs(), label = mine.length ? mine.map(l => PZ_LANGS.find(([k]) => k === l)[1]).join(", ") : "Any";
-  const pts = (PZ.data.pts || 0) + (TG.stats.pts || 0);
   return `<div class="pz-bar">
       <button class="pz-lbtn" data-pzlopen aria-expanded="${!!PZ.lopen}">🌐 Languages: <b>${esc(label)}</b> <span aria-hidden="true">${PZ.lopen ? "▴" : "▾"}</span></button>
-      <span class="pz-score">⭐ <b>${pts.toLocaleString("en-IN")}</b> pts · 🔥 ${PZ.mode === "tune" ? TG.stats.streak : PZ.data.streak}</span>
+      <span class="pz-score">${pzScoreHTML()}</span>
     </div>
     ${PZ.lopen ? `<div class="chips pz-lchips"><button class="chip" data-pzl="" aria-pressed="${!mine.length}">Any</button>${PZ_LANGS.map(([k, nm]) =>
       `<button class="chip" data-pzl="${k}" aria-pressed="${mine.includes(k)}">${nm}</button>`).join("")}</div>` : ""}`;
@@ -7988,38 +7995,109 @@ function pzShare() {
 }
 
 /* ═════════════ Tune Guess: guess the title from a random song/tune ═════════════ */
-const TG = {stats: store.get("tuneStats", {played: 0, won: 0, streak: 0, best: 0, pts: 0}), cur: null, recent: [], audio: null, playing: false, seq: 0};
+const TG = {stats: store.get("tuneStats", {played: 0, won: 0, streak: 0, best: 0, pts: 0}), usedSongs: store.get("tuneUsed", {}), cur: null, recent: [], audio: null, playing: false, seq: 0};
+const tgDecode = s => String(s || "").replace(/&quot;/g, "\"").replace(/&amp;/g, "&").replace(/&#039;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const tgCleanTrack = s => tgDecode(s).replace(/\s*\((?:From|Original Motion Picture)[^)]*\)\s*/ig, " ").replace(/\s*\[[^\]]*(?:Telugu|Hindi|Tamil|Malayalam|Kannada)[^\]]*\]\s*/ig, " ").replace(/\s+/g, " ").trim();
+const tgJunkRe = /\b(tribute|karaoke|lofi|lo-fi|slowed|reverb|ringtone|cover|8d|mashup|bgm version|teaser)\b/i;
+function tgResetScore() {
+  TG.stats = {played: 0, won: 0, streak: 0, best: 0, pts: 0};
+  store.set("tuneStats", TG.stats);
+  const sc = $(".pz-score"); if (sc) sc.innerHTML = pzScoreHTML();
+  toast("Tune Guess score reset to 0");
+}
 function tgStopAudio() {
   if (TG.audio) { try { TG.audio.pause(); TG.audio.src = ""; } catch (_) {} TG.audio = null; }
   TG.playing = false;
   const d = $("#tgdisc"); if (d) d.classList.remove("play");
-  const b = $("#tgplay"); if (b) b.textContent = TG.cur && TG.cur.done ? "▶ Play clip" : "▶ Play tune";
+  const b = $("#tgplay"); if (b) b.textContent = TG.cur && TG.cur.done ? "▶ Play clip" : "▶ Play song";
 }
-async function tgFindSongs(title, langCode, origLang) {
+function tgWordMatch(hayNorm, titleNorm) {
+  if (!titleNorm || !hayNorm) return false;
+  if (titleNorm.length < 4) return new RegExp(`(^|\\s)${titleNorm}(\\s|$)`).test(hayNorm);
+  const first = titleNorm.split(/\s+/)[0];
+  if (first.length >= 4 && !new RegExp(`(^|\\s)${first}(\\s|$)`).test(hayNorm)) return false;
+  return hayNorm.includes(titleNorm.slice(0, Math.min(10, titleNorm.length)));
+}
+async function tgFindSongs(title, langCode, origLang, year) {
   const clean = String(title || "").replace(/[:\-–].*$/, "").trim();
   const lLabel = langCode ? (PZ_LANGS.find(([k]) => k === langCode) || [, ""])[1] : "";
-  const isDub = lLabel && origLang && origLang !== langCode;
-  const term = isDub ? `${clean} ${lLabel}` : (lLabel && langCode !== "en" ? `${clean} ${lLabel}` : `${clean} soundtrack`);
-  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&country=IN&limit=18`;
-  const r = await timeout(fetch(url).then(res => res.json()), 6000);
-  const items = (r.results || []).filter(x => x.previewUrl && x.trackName);
+  const isDub = !!(lLabel && origLang && origLang !== langCode);
+  const targetLang = (lLabel || (origLang ? langName(origLang) : "") || "").toLowerCase();
+  const yr = Number(String(year || "").slice(0, 4)) || 0;
   const normT = norm(clean);
+  const term = isDub ? `${clean} ${lLabel}` : (lLabel && langCode !== "en" ? `${clean} ${lLabel}` : clean);
+  const q = encodeURIComponent(term);
+  const yearOk = y => { const ny = Number(String(y || "").slice(0, 4)); return !yr || !ny || (ny >= yr - 1 && ny <= yr + 2); };
+  const langOk = l => {
+    const sl = String(l || "").toLowerCase();
+    if (!targetLang || !sl) return true;
+    if (targetLang === "english") return sl === "english" || sl === "instrumental";
+    return sl === targetLang;
+  };
+  const pickUrl = dl => {
+    if (!Array.isArray(dl) || !dl.length) return "";
+    const best = dl.find(x => x.quality === "160kbps") || dl.find(x => x.quality === "320kbps") || dl[dl.length - 1];
+    return best && best.url ? best.url : "";
+  };
+
+  // 1) Primary: full-length songs from JioSaavn (albums + songs), starting at 0:00
+  const tracks = [];
+  const seen = new Set();
+  const addSaavn = s => {
+    if (!s || !s.name || tgJunkRe.test(s.name)) return;
+    if (!langOk(s.language) || !yearOk(s.year)) return;
+    const alb = tgDecode((s.album && s.album.name) || "");
+    if (tgJunkRe.test(alb)) return;
+    const hay = norm(alb + " " + tgDecode(s.name));
+    if (!tgWordMatch(hay, normT)) return;
+    if (isDub && targetLang && String(s.language || "").toLowerCase() !== targetLang) return;
+    const url = pickUrl(s.downloadUrl);
+    if (!url) return;
+    const name = tgDecode(s.name), key = norm(tgCleanTrack(name));
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    const art = (s.artists && s.artists.primary && s.artists.primary.map(a => tgDecode(a.name)).slice(0, 2).join(", ")) || alb;
+    tracks.push({url, track: name, key, artist: art, preview: false});
+  };
+  try {
+    const [albRes, songRes] = await Promise.all([
+      timeout(fetch(`https://saavn.sumit.co/api/search/albums?query=${q}&limit=6`).then(r => r.json()), 5500).catch(() => null),
+      timeout(fetch(`https://saavn.sumit.co/api/search/songs?query=${q}&limit=16`).then(r => r.json()), 5500).catch(() => null),
+    ]);
+    const albs = ((albRes && albRes.data && albRes.data.results) || []).filter(a => {
+      const nm = tgDecode(a.name || "");
+      return nm && !tgJunkRe.test(nm) && !/background score|\bost\b/i.test(nm) && langOk(a.language) && yearOk(a.year) && tgWordMatch(norm(nm), normT);
+    });
+    if (albs.length) {
+      const det = await timeout(fetch(`https://saavn.sumit.co/api/albums?id=${albs[0].id}`).then(r => r.json()), 5500).catch(() => null);
+      ((det && det.data && det.data.songs) || []).forEach(addSaavn);
+    }
+    ((songRes && songRes.data && songRes.data.results) || []).forEach(addSaavn);
+  } catch (_) {}
+  if (tracks.length) {
+    const nonTitle = tracks.filter(x => x.key !== normT);
+    return nonTitle.length ? nonTitle : tracks;
+  }
+
+  // 2) Fallback: iTunes 30s previews (useful for global/non-Indian catalogs)
+  const itTerm = isDub ? `${clean} ${lLabel}` : (lLabel && langCode !== "en" ? `${clean} ${lLabel}` : `${clean} soundtrack`);
+  const r = await timeout(fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(itTerm)}&media=music&entity=song&country=IN&limit=18`).then(res => res.json()), 5500);
+  const items = (r.results || []).filter(x => x.previewUrl && x.trackName && !tgJunkRe.test(x.trackName));
   const matched = items.filter(x => {
     const hay = norm((x.collectionName || "") + " " + (x.trackName || ""));
-    if (!hay.includes(normT.slice(0, Math.min(8, normT.length)))) return false;
+    if (!tgWordMatch(hay, normT)) return false;
     if (isDub) return new RegExp(lLabel, "i").test((x.collectionName || "") + " " + (x.trackName || ""));
     return true;
   });
-  const pool = matched.length ? matched : (isDub ? [] : items.filter(x => norm(x.collectionName || "").includes(normT.slice(0, 6))));
-  const nonTitle = pool.filter(x => norm(x.trackName) !== normT);
+  const pool = matched.length ? matched : (isDub ? [] : items.filter(x => tgWordMatch(norm(x.collectionName || ""), normT)));
+  const nonTitle = pool.filter(x => norm(tgCleanTrack(x.trackName)) !== normT);
   const pickPool = nonTitle.length ? nonTitle : pool;
-  return pickPool.map(x => ({url: x.previewUrl, track: x.trackName, artist: x.artistName || x.collectionName || ""}));
+  return pickPool.map(x => ({url: x.previewUrl, track: x.trackName, key: norm(tgCleanTrack(x.trackName)) || norm(x.trackName), artist: x.artistName || x.collectionName || "", preview: true}));
 }
 async function tgPickRound() {
   const mine = pzLangs();
   const pickedLang = mine.length ? mine[Math.floor(Math.random() * mine.length)] : "";
   const cands = [];
-  // 1) Original language popular movies
   if (pickedLang) {
     try {
       const p1 = 1 + Math.floor(Math.random() * 6);
@@ -8027,13 +8105,11 @@ async function tgPickRound() {
       (j1.results || []).forEach(r => cands.push(r));
     } catch (_) {}
   }
-  // 2) Popular pan-India & global hits streaming in India (captures dubbed titles too!)
   try {
     const p2 = 1 + Math.floor(Math.random() * 8);
     const j2 = await tget("/discover/movie", Object.assign({page: p2, "vote_count.gte": 250}, STREAM));
     (j2.results || []).forEach(r => cands.push(r));
   } catch (_) {}
-  // 3) Curated library movie hits
   D.items.filter(it => it.kind === "movie" && it.tmdb).forEach(it => cands.push({id: it.tmdb.id, title: it.title, original_language: it.lang || "", poster_path: it.poster, release_date: String(it.year || "")}));
   const seen = new Set();
   const fresh = shuffle(cands).filter(r => r && r.id && r.title && !(noAnime() && jpAnime(r)) && !seen.has(r.id) && seen.add(r.id));
@@ -8041,12 +8117,24 @@ async function tgPickRound() {
   const pool = nonRecent.length >= 6 ? nonRecent : fresh.filter(r => !TG.cur || r.id !== TG.cur.id);
   for (const r of pool.slice(0, 20)) {
     try {
-      const songs = await tgFindSongs(r.title, pickedLang, r.original_language);
+      const songs = await tgFindSongs(r.title, pickedLang, r.original_language, r.release_date);
       if (!songs.length) continue;
       const [det, cr] = await Promise.all([tget(`/movie/${r.id}`, {}), tget(`/movie/${r.id}/credits`, {}).catch(() => ({}))]);
       if (!det || !det.poster_path) continue;
       const rt = det.runtime ? (det.runtime >= 60 ? `${Math.floor(det.runtime / 60)}h ${det.runtime % 60}m` : `${det.runtime}m`) : "";
-      const sIdx = Math.floor(Math.random() * songs.length);
+      const mid = String(det.id), used = TG.usedSongs[mid] || [];
+      let avail = songs.map((_, i) => i).filter(i => !used.includes(songs[i].key));
+      if (!avail.length) {
+        const lastKey = used[used.length - 1] || "";
+        TG.usedSongs[mid] = [];
+        avail = songs.map((_, i) => i).filter(i => songs[i].key !== lastKey);
+        if (!avail.length) avail = [0];
+      }
+      const sIdx = avail[Math.floor(Math.random() * avail.length)];
+      (TG.usedSongs[mid] = TG.usedSongs[mid] || []).push(songs[sIdx].key);
+      const uKeys = Object.keys(TG.usedSongs);
+      if (uKeys.length > 200) uKeys.slice(0, uKeys.length - 200).forEach(k => delete TG.usedSongs[k]);
+      store.set("tuneUsed", TG.usedSongs);
       TG.recent.push(det.id);
       if (TG.recent.length > 15) TG.recent = TG.recent.slice(-15);
       return {
@@ -8063,7 +8151,7 @@ async function tgPickRound() {
 }
 async function openTuneGame(seq) {
   tgStopAudio();
-  openXP(xpTop("Puzzle Hub", "Listen to the tune and guess the title (includes dubbed hits)") + pzModesHTML() + `<div id="pz"><div class="empty">Picking a random song & title…</div></div>`, "puzzle");
+  openXP(xpTop("Puzzle Hub", "Listen to the song and guess the title (includes dubbed hits)") + pzModesHTML() + `<div id="pz"><div class="empty">Picking a random song & title…</div></div>`, "puzzle");
   try {
     TG.cur = TG.cur && !TG.cur.done ? TG.cur : await tgPickRound();
   } catch (e) {
@@ -8099,7 +8187,7 @@ function tgRender() {
   const tries = Array.from({length: PZ_TRIES}, (_, i) => { const g = a.g[i];
     return `<span class="pz-t ${g ? g.ok ? "ok" : "no" : ""}"></span>`; }).join("");
   const song = a.songs[a.sIdx] || a.songs[0];
-  const trackLabel = String(song.track || "").replace(/\s*\(From\s+["“].*?["”]\)\s*/i, "").trim() || song.track;
+  const trackLabel = tgCleanTrack(song.track) || song.track;
   const pts = Math.max(250, 1000 - wrong * 150);
   const past = a.g.length ? `<div class="pz-g">${a.g.map(g => `<span class="${g.ok ? "ok" : "no"}">${g.ok ? "✓" : "✕"} ${esc(g.t)}</span>`).join("")}</div>` : "";
   const player = `<div class="tg-card">
@@ -8109,15 +8197,15 @@ function tgRender() {
     <div class="tg-ctrl">
       ${a.done
         ? `<button class="btn tint" type="button" data-tgnew>🎵 Next movie & song</button><button class="btn soft" type="button" id="tgplay">${TG.playing ? "⏸ Pause" : "▶ Play clip"}</button>`
-        : `<button class="btn tint" type="button" id="tgplay">${TG.playing ? "⏸ Pause" : "▶ Play tune"}</button><button class="btn soft" type="button" data-tgnew>🔀 Another song</button>`}
+        : `<button class="btn tint" type="button" id="tgplay">${TG.playing ? "⏸ Pause" : "▶ Play song"}</button><button class="btn soft" type="button" data-tgnew>🔀 Another song</button>`}
     </div>
-    <small style="color:var(--muted)">${a.done ? `Round over · ${esc(trackLabel)}` : "30s mystery track · guess the title below"}</small>
+    <small style="color:var(--muted)">${a.done ? `Round over · ${esc(trackLabel)}` : (song.preview ? "30s mystery track · guess the title below" : "Full song from 0:00 · guess the title below")}</small>
   </div>`;
   const reveal = a.done ? `<div class="tg-reveal">
     <img src="https://image.tmdb.org/t/p/w185${a.poster}" alt="">
     <div><h3 style="margin:0 0 4px">${a.won ? `🎉 Got it in ${a.g.length}! (+${pts} pts)` : "😅 Better luck next tune"}</h3>
       <p style="margin:0;color:var(--muted)"><b>${esc(a.title)}</b> (${esc(a.year)})</p></div></div>
-    <div class="acts" style="margin-bottom:14px"><button class="btn tint" data-tgopen>Open the movie</button><button class="btn soft" data-tgnew>🎵 Next random title</button></div>`
+    <div class="acts" style="margin-bottom:14px"><button class="btn tint" data-tgopen>Open the movie</button></div>`
     : `<div class="pz-in"><div class="sfield">${ICON.search}<input id="tgq" type="search" placeholder="Guess the movie title…" autocomplete="off" enterkeyhint="search" aria-label="Your guess"></div>
        <div id="tgsug" class="pz-sug" role="listbox"></div>
        <button class="btn soft pz-skip" data-tgskip>💡 Skip · unlock clue (${pts - 150} pts)</button></div>`;
@@ -8134,7 +8222,7 @@ function tgRender() {
 function tgTogglePlay() {
   const a = TG.cur; if (!a) return;
   const song = a.songs[a.sIdx] || a.songs[0]; if (!song) return;
-  const playTxt = a.done ? "▶ Play clip" : "▶ Play tune";
+  const playTxt = a.done ? "▶ Play clip" : "▶ Play song";
   if (TG.audio && TG.audio.src === song.url) {
     if (TG.audio.paused) { TG.audio.play().catch(() => {}); TG.playing = true; }
     else { TG.audio.pause(); TG.playing = false; }
@@ -8154,7 +8242,7 @@ function tgTogglePlay() {
     TG.playing = false;
     const d = $("#tgdisc"), b = $("#tgplay");
     if (d) d.classList.remove("play");
-    if (b) b.textContent = a.done ? "▶ Replay clip" : "▶ Replay tune";
+    if (b) b.textContent = a.done ? "▶ Replay clip" : "▶ Replay song";
   });
   au.play().then(() => {
     TG.playing = true;
@@ -8184,7 +8272,7 @@ function tgGuess(g) {
     buzz(); toast(ok ? "🎵 Nailed it!" : `It was ${a.title}`);
   } else toast(g ? "Not this one — here's a clue" : "Here's a clue");
   tgRender();
-  const sc = $(".pz-score"); if (sc) sc.innerHTML = `⭐ <b>${((PZ.data.pts || 0) + (TG.stats.pts || 0)).toLocaleString("en-IN")}</b> pts · 🔥 ${TG.stats.streak}`;
+  const sc = $(".pz-score"); if (sc) sc.innerHTML = pzScoreHTML();
 }
 let tgT = null, tgSeq = 0;
 function tgSuggest(q) {
@@ -8210,7 +8298,7 @@ document.addEventListener("input", e => {
   else if (e.target.id === "tgq") tgSuggest(e.target.value);
 });
 document.addEventListener("click", e => {
-  const t = e.target.closest && e.target.closest("[data-pzmode],[data-pzg],[data-pzskip],[data-pzshare],[data-pzopen],[data-pzreset],[data-pzl],[data-pzlopen],[data-tgg],[data-tgskip],[data-tgnew],[data-tgopen],[data-passport],[data-pvc],[data-pvsug]"); if (!t) return;
+  const t = e.target.closest && e.target.closest("[data-pzmode],[data-pzg],[data-pzskip],[data-pzshare],[data-pzopen],[data-pzreset],[data-pzl],[data-pzlopen],[data-tgg],[data-tgskip],[data-tgnew],[data-tgopen],[data-tgresetscore],[data-passport],[data-pvc],[data-pvsug]"); if (!t) return;
   if (t.dataset.pzmode) { PZ.mode = t.dataset.pzmode; store.set("puzzleMode", PZ.mode); openPuzzle(); }
   else if (t.dataset.pzg) pzGuess({id: +t.dataset.pzg, t: t.dataset.pzt, y: t.dataset.pzy});
   else if (t.hasAttribute("data-pzskip")) pzGuess(null);
@@ -8222,6 +8310,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.tgg) tgGuess({id: +t.dataset.tgg, t: t.dataset.tgt, y: t.dataset.tgy});
   else if (t.hasAttribute("data-tgskip")) tgGuess(null);
   else if (t.hasAttribute("data-tgnew")) tgNewRound(true);
+  else if (t.hasAttribute("data-tgresetscore")) tgResetScore();
   else if (t.hasAttribute("data-tgopen")) { tgStopAudio(); const it = TG.cur && fromTmdb(Object.assign({media_type: "movie"}, TG.cur.raw), "movie"); if (it) { BY[it.id] = BY[it.id] || it; openSheet(it.id); } }
   else if (t.hasAttribute("data-passport")) openPassport();
   else if (t.dataset.pvc) pvPick(t.dataset.pvc);
